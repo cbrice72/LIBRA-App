@@ -11,11 +11,14 @@
 set(RESOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/ui/res")
 
 # Collect project source files
-add_subdirectory(ui) # UI_SOURCE, various dialogs
+add_subdirectory(ui) # UI_SOURCE, PANEL_SOURCE, various dialogs
 add_subdirectory(widgets) # WIDGET_SOURCE
 
 # Validation
-if(NOT DEFINED UI_SOURCE OR NOT DEFINED WIDGET_SOURCE)
+if(NOT DEFINED UI_SOURCE
+   OR NOT DEFINED PANEL_SOURCE
+   OR NOT DEFINED WIDGET_SOURCE
+)
     message(
         FATAL_ERROR
             "One or more required source variables are undefined! Check if subdirectories were built correctly"
@@ -25,6 +28,7 @@ endif()
 set(PROJECT_SOURCE
     ${CMAKE_CURRENT_SOURCE_DIR}/main.cpp
     ${UI_SOURCE}
+    ${PANEL_SOURCE}
     ${WIDGET_SOURCE}
 )
 

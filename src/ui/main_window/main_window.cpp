@@ -607,10 +607,10 @@ void MainWindow::InitializeDeviceManagers() {
             this, &MainWindow::HandleWaterTankLimit);
 
     connect(water_controller_, &WaterController::ReportPower,  // get power
-            ui_->w_diagnostics, &DiagnosticsWidget::UpdateFluidPower);
+            ui_->w_diagnostics, &DiagnosticsPanel::UpdateFluidPower);
 #ifdef BUILD_WITH_ROS2
     connect(water_controller_, &WaterController::ReportVolume,  // CW state
-            ui_->w_diagnostics, &DiagnosticsWidget::UpdateCwState);
+            ui_->w_diagnostics, &DiagnosticsPanel::UpdateCwState);
 #endif
 
     // ========== Flow Controller ==========
@@ -786,7 +786,7 @@ void MainWindow::InitializeThreads() {
     connect(hebi_thread_, &HebiThread::ReportTelemetry,  // get telemetry
             this, &MainWindow::HandleActuatorTelemetry);
     connect(hebi_thread_, &HebiThread::ReportPower,  // get power
-            ui_->w_diagnostics, &DiagnosticsWidget::UpdateActuatorPower);
+            ui_->w_diagnostics, &DiagnosticsPanel::UpdateActuatorPower);
     connect(hebi_thread_, &HebiThread::MovementStateChanged,  // moving/idle
             this, &MainWindow::HandleMovementStateChanged);
     connect(hebi_thread_, &HebiThread::ThermalLimitReached,  // overheating
@@ -803,7 +803,7 @@ void MainWindow::InitializeThreads() {
             [this](const QString& file_path) { safety_file_ = file_path; });
 
     connect(this, &MainWindow::UpdateReactiveCwBounds,  // torque limits
-            ui_->w_diagnostics, &DiagnosticsWidget::SetTorqueLimits);
+            ui_->w_diagnostics, &DiagnosticsPanel::SetTorqueLimits);
     const auto [cw_lower_bound,
                 cw_upper_bound] = hebi_thread_->GetReactiveCwBounds();
     ui_->w_diagnostics->SetTorqueLimits(cw_lower_bound, cw_upper_bound);
@@ -816,9 +816,9 @@ void MainWindow::InitializeThreads() {
     connect(hebi_thread_, &HebiThread::CalibrationProgressChanged,  // status
             this, &MainWindow::HandleCalibrationProgress);
     connect(hebi_thread_, &HebiThread::ReportModelTorque,  // model torque
-            ui_->w_diagnostics, &DiagnosticsWidget::UpdateModelTorque);
+            ui_->w_diagnostics, &DiagnosticsPanel::UpdateModelTorque);
     connect(hebi_thread_, &HebiThread::ReportModelCwTarget,  // CW target
-            ui_->w_diagnostics, &DiagnosticsWidget::UpdateModelCwTarget);
+            ui_->w_diagnostics, &DiagnosticsPanel::UpdateModelCwTarget);
 #endif
 
     // ArduinoManager slots
@@ -865,7 +865,7 @@ void MainWindow::InitializeThreads() {
     connect(epos_thread_, &EposThread::ReportTelemetry,  // get telemetry
             this, &MainWindow::HandleActuatorTelemetry);
     connect(epos_thread_, &EposThread::ReportPower,  // get power
-            ui_->w_diagnostics, &DiagnosticsWidget::UpdateActuatorPower);
+            ui_->w_diagnostics, &DiagnosticsPanel::UpdateActuatorPower);
     connect(epos_thread_, &EposThread::MovementStateChanged,  // moving/idle
             this, &MainWindow::HandleMovementStateChanged);
 

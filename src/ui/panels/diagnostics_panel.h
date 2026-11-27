@@ -1,5 +1,5 @@
 /******************************************************************************
- * @file   diagnostics_widget.h
+ * @file   diagnostics_panel.h
  * @brief  Runtime diagnostics display tabs; header file.
  *
  * @author Christian Brice
@@ -28,17 +28,17 @@
 #endif
 
 namespace Ui {  // NOLINT: Qt-generated
-class DiagnosticsWidget;
+class DiagnosticsPanel;
 }  // namespace Ui
 
 /**
  * @brief Custom tab widget for displaying various runtime diagnostics.
  *        With ROS2 enabled, also publishes them for recording.
  */
-class DiagnosticsWidget : public QWidget
+class DiagnosticsPanel : public QWidget
 #ifdef BUILD_WITH_ROS2
     ,
-                          public rclcpp::Node
+                         public rclcpp::Node
 #endif
 {
     // NOLINTBEGIN: required by Qt
@@ -46,12 +46,12 @@ class DiagnosticsWidget : public QWidget
     // NOLINTEND
 
   public:
-    explicit DiagnosticsWidget(QWidget* parent = nullptr);
-    ~DiagnosticsWidget() override;
+    explicit DiagnosticsPanel(QWidget* parent = nullptr);
+    ~DiagnosticsPanel() override;
 
     // Delete copy constructor
-    DiagnosticsWidget(const DiagnosticsWidget&) = delete;
-    DiagnosticsWidget& operator=(const DiagnosticsWidget&) = delete;
+    DiagnosticsPanel(const DiagnosticsPanel&) = delete;
+    DiagnosticsPanel& operator=(const DiagnosticsPanel&) = delete;
 
     [[nodiscard]] double GetEnergy() const;
 
@@ -100,7 +100,7 @@ class DiagnosticsWidget : public QWidget
 
     // --- Data Members ---
 
-    Ui::DiagnosticsWidget* ui_{nullptr};
+    Ui::DiagnosticsPanel* ui_{nullptr};
 
     // Power
 

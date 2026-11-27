@@ -4057,7 +4057,7 @@
               <number>0</number>
              </property>
              <item>
-              <widget class="DiagnosticsWidget" name="w_diagnostics"/>
+              <widget class="DiagnosticsPanel" name="w_diagnostics"/>
              </item>
             </layout>
            </widget>
@@ -4700,9 +4700,9 @@
    <container>1</container>
   </customwidget>
   <customwidget>
-   <class>DiagnosticsWidget</class>
+   <class>DiagnosticsPanel</class>
    <extends>QWidget</extends>
-   <header>widgets/diagnostics_widget.h</header>
+   <header>ui/panels/diagnostics_panel.h</header>
   </customwidget>
  </customwidgets>
  <tabstops>

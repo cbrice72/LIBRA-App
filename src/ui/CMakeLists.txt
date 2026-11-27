@@ -8,9 +8,14 @@
 # Add UI modules
 add_subdirectory(dialogs)  # open_serial_dialog, reactive_cw_dialog, [open_epos_dialog]
 add_subdirectory(main_window)  # UI_SOURCE
+add_subdirectory(panels)  # PANEL_SOURCE
 
 # Propagate source files upstream
 set(UI_SOURCE
     ${UI_SOURCE}
+    PARENT_SCOPE
+)
+set(PANEL_SOURCE
+    ${PANEL_SOURCE}
     PARENT_SCOPE
 )
