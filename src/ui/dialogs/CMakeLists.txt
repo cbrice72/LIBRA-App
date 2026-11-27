@@ -69,6 +69,8 @@ target_include_directories(
 # Tell the linker which libraries to link against
 target_link_libraries(
     open_serial_dialog
+    # Project
+    PRIVATE arduino_manager
     # Qt
     PUBLIC Qt${QT_VERSION_MAJOR}::Widgets
     PUBLIC Qt${QT_VERSION_MAJOR}::SerialPort

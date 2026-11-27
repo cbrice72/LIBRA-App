@@ -12,9 +12,10 @@
 #include <string>
 
 // Other Library Headers
-#include <QObject>      // Qt::Core
-#include <QSerialPort>  // Qt::SerialPort
-#include <QTimer>       // Qt::Core
+#include <QObject>          // Qt::Core
+#include <QSerialPort>      // Qt::SerialPort
+#include <QSerialPortInfo>  // Qt::SerialPort
+#include <QTimer>           // Qt::Core
 
 // Project Headers
 #include "logger.h"
@@ -44,6 +45,12 @@ class GenericSerialDevice : public QObject {
 
     [[nodiscard]] bool IsOpen() const;
     [[nodiscard]] QString GetPortName() const;
+
+    // --- Device Discovery ---
+
+    [[nodiscard]] static QString QueryDeviceId(
+        const QSerialPortInfo& port_info,
+        const qint32& baud_rate = QSerialPort::Baud115200);
 
   public slots:
 

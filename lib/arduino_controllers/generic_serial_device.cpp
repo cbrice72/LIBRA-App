@@ -14,12 +14,14 @@
 
 // Other Library Headers
 #include <QSerialPortInfo>  // Qt::SerialPort
+#include <QThread>          // Qt::Core
 
 // Project Headers
 #include "qt_logger.h"
 
 /* --- TABLE OF CONTENTS ---
  * !Class Management
+ * !Device Discovery
  * !Device Commands (slots)
  * !Timer Management
  */
@@ -79,6 +81,66 @@ GenericSerialDevice::~GenericSerialDevice() {
     }
 
     logger_->Debug("Cleaned up " + device_name_ + "Controller");
+}
+
+//------------------------------------------------------------------------------
+// !Device Discovery
+//------------------------------------------------------------------------------
+
+/**
+ * @brief Queries a serial device for its ID by sending a single "?" character.
+ *
+ * @param port_info Serial port to query
+ * @param baud_rate Baud rate to use
+ */
+QString GenericSerialDevice::QueryDeviceId(const QSerialPortInfo& port_info,
+                                           const qint32& baud_rate) {
+    constexpr int kMaxRetries = 3;
+    constexpr int kRetryDelayMs = 100;
+
+    constexpr int kWriteTimeoutMs = 1000;
+    constexpr int kReadTimeoutMs = 500;
+    constexpr int kMaxLinesToRead = 3;  // prevent infinite loop on telemetry
+
+    // Open a connection
+    QSerialPort port;
+    port.setPort(port_info);
+    port.setBaudRate(baud_rate);
+    port.setDataBits(QSerialPort::Data8);
+    port.setParity(QSerialPort::NoParity);
+    port.setStopBits(QSerialPort::OneStop);
+    port.setFlowControl(QSerialPort::NoFlowControl);
+
+    if (!port.open(QIODevice::ReadWrite)) {
+        return {};  // failed to open port
+    }
+
+    for (int i = 0; i < kMaxRetries; ++i) {
+        // Attempt to query the device ID
+        port.write("?");
+        if (!port.waitForBytesWritten(kWriteTimeoutMs)) {
+            // Failed to write to port, try again after a short delay
+            QThread::msleep(kRetryDelayMs);
+            continue;
+        }
+
+        // Read the response
+        int lines_read = 0;
+        while (port.waitForReadyRead(kReadTimeoutMs)
+               && lines_read < kMaxLinesToRead) {
+            while (port.canReadLine()) {
+                QByteArray line = port.readLine().trimmed();
+                if (line.startsWith('?')) {
+                    port.close();
+                    return QString(line.mid(1)).trimmed();  // strip leading '?'
+                }
+                lines_read++;
+            }
+        }
+    }
+
+    port.close();
+    return {};
 }
 
 //------------------------------------------------------------------------------

@@ -38,6 +38,12 @@ class OpenSerialDialog : public QDialog {
 
     QString GetSelectedPortName();  // has to be public so MainWindow can access it
 
+    // --- Device Discovery ---
+
+    static QString FindPortForDevice(const QString& expected_id,
+                                     const QString& dialog_label,
+                                     QWidget* parent);
+
     // NOLINTBEGIN: Qt-generated
   private slots:
     // --- Dialog Window ---
