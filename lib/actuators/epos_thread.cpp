@@ -19,6 +19,7 @@
 #include "Definitions.h"  // EPOS (Maxon)
 
 // Project Headers
+#include "motion_defs.h"
 #include "util.h"
 #ifdef BUILD_WITH_ROS2
 # include "ros2_logger.h"
@@ -51,7 +52,6 @@ constexpr double kSlewGearReduction = static_cast<double>(kSlewRingTeeth)
 
 constexpr int kDegPerRotation = 360;
 constexpr int kSecPerMin = 60;
-constexpr double kDegToRad = M_PI / 180.0;
 
 // NOTE: In the following conversions, encoder resolution is multiplied by 4
 //       because it is a quadrature encoder (see EPOS4 Firmware Specification
@@ -403,7 +403,7 @@ void EposThread::run() {
         // Make actuator state info available to other ROS2 nodes
         const auto to_joint_rad = [](const double& actuator_deg) {
             return Joint::ActuatorToJointSimple(Joint::Name::kYaw, actuator_deg)
-                   * kDegToRad;
+                   * Motion::kDegToRad;
         };
         state_msg_.header.stamp = this->now();
         state_msg_.position[0] = to_joint_rad(a_pos * kIncToDeg);

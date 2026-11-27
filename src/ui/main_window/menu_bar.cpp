@@ -68,8 +68,6 @@ constexpr const char* kCwAuto = "auto";  // "cw" value for Reactive Only mode
 #if LIBRA_VERSION == 2
 // Motion Control Dialogs
 
-constexpr double kRadToDeg = 180.0 / M_PI;
-
 constexpr double kDefaultCalHalfWindow = 20.0;       // ± current angle (deg)
 constexpr double kDefaultFrictionHalfWindow = 15.0;  // window is ± this (deg)
 constexpr double kMaxArmExtension = 100000.0;        // input limit (mm)
@@ -652,13 +650,14 @@ void MainWindow::on_a_motion_handoff_band_triggered() {
     const double deg = QInputDialog::getDouble(
         this, "Hand-off Band",
         "Actuator takes over within (deg of the target):",
-        motion_controller_->GetHandoffBand() * kRadToDeg, 0.01, 90.0, 2, &ok);
+        motion_controller_->GetHandoffBand() * Motion::kRadToDeg, 0.01, 90.0, 2,
+        &ok);
     if (!ok) {
         logger_->Debug("Hand-off band setting cancelled by user");
         return;
     }
 
-    motion_controller_->SetHandoffBand(deg / kRadToDeg);
+    motion_controller_->SetHandoffBand(deg / Motion::kRadToDeg);
 }
 
 /**
@@ -692,7 +691,7 @@ void MainWindow::on_a_motion_calibrate_level_triggered() {
         dialog, "Level Calibration",
         QString("Level the arm (within ±%1 deg) before continuing. Torque is "
                 "averaged once the arm is at rest.")
-            .arg(Motion::kMaxLevelAngle * kRadToDeg, 0, 'f', 1));
+            .arg(Motion::kMaxLevelAngle * Motion::kRadToDeg, 0, 'f', 1));
 
     if (dialog.exec() != QDialog::Accepted) {
         logger_->Debug("Calibration cancelled by user");
@@ -708,7 +707,7 @@ void MainWindow::on_a_motion_calibrate_level_triggered() {
  *        two-angle calibration.
  */
 void MainWindow::on_a_motion_calibrate_two_angle_triggered() {
-    const double limit = Motion::kMaxCalibrationAngle * kRadToDeg;
+    const double limit = Motion::kMaxCalibrationAngle * Motion::kRadToDeg;
 
     QDialog dialog(this);
     QFormLayout* form = SetUpFormDialog(
@@ -717,7 +716,7 @@ void MainWindow::on_a_motion_calibrate_two_angle_triggered() {
                 "is averaged. Pick angles at least %1 deg apart; the farther "
                 "apart, the better the fit. Defaults to the current angle ± %2 "
                 "deg.")
-            .arg(Motion::kMinAngleSeparation * kRadToDeg, 0, 'f', 1)
+            .arg(Motion::kMinAngleSeparation * Motion::kRadToDeg, 0, 'f', 1)
             .arg(kDefaultCalHalfWindow, 0, 'f', 1));
 
     // Center suggested window on the current pitch angle (nearest whole deg)
@@ -748,7 +747,7 @@ void MainWindow::on_a_motion_calibrate_two_angle_triggered() {
  *        calibration.
  */
 void MainWindow::on_a_motion_calibrate_friction_triggered() {
-    const double limit = Motion::kMaxCalibrationAngle * kRadToDeg;
+    const double limit = Motion::kMaxCalibrationAngle * Motion::kRadToDeg;
 
     QDialog dialog(this);
     QFormLayout* form = SetUpFormDialog(

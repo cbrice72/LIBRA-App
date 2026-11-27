@@ -56,6 +56,8 @@ constexpr double kWaterDensity = 1.0;  // ρ_water (kg/L)
 
 // Unit conversions
 
+constexpr double kDegToRad = M_PI / 180.0;
+constexpr double kRadToDeg = 180.0 / M_PI;
 constexpr double kMmPerM = 1000.0;
 
 //------------------------------------------------------------------------------
@@ -151,10 +153,11 @@ struct TrajectoryStep {
  * @brief Prettifies a number for command-line output.
  *
  * @param value Number to format
+ * @param precision Decimal places
  */
-inline std::string FormatNum(const double& value) {
+inline std::string FormatNum(const double& value, const int& precision = 2) {
     std::ostringstream oss;
-    oss << std::fixed << std::setprecision(2) << value;
+    oss << std::fixed << std::setprecision(precision) << value;
     return oss.str();
 }
 
@@ -165,8 +168,6 @@ inline std::string FormatNum(const double& value) {
  * @param rad Value in radians (or rad/s)
  */
 inline std::string FormatRadAsDeg(const double& rad) {
-    constexpr double kRadToDeg = 180.0 / M_PI;
-
     std::ostringstream oss;
     oss << std::fixed << std::setprecision(1) << rad * kRadToDeg;
     return oss.str();

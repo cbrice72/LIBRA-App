@@ -46,8 +46,6 @@
 
 // Improving Readability of Conversions
 
-constexpr double kDegToRad = M_PI / 180;
-constexpr double kRadToDeg = 180 / M_PI;
 constexpr double kMsPerS = 1000.0;
 
 // HEBI Functions
@@ -88,18 +86,6 @@ constexpr double kDiagnosticsPeriod = 3.0;  // s
 namespace {
 
 /**
- * @brief Formats value to fixed-precision string.
- *
- * @param value Value to format
- * @param precision Number of decimal places
- */
-std::string FormatDouble(const double& value, const int& precision = 2) {
-    std::ostringstream ss;
-    ss << std::fixed << std::setprecision(precision) << value;
-    return ss.str();
-}
-
-/**
  * @brief Maps an actuator to the joint it drives (simple joints only).
  *
  * @param actuator Named enum value of the actuator
@@ -136,7 +122,7 @@ Joint::Name JointFromActuator(const Actuator::Name& actuator) {
  */
 std::string FormatOptional(const std::optional<double>& value,
                            const int& precision = 2) {
-    return value ? FormatDouble(*value, precision) : "n/a";
+    return value ? Motion::FormatNum(*value, precision) : "n/a";
 }
 
 /**
@@ -305,15 +291,15 @@ std::unordered_map<Joint::Name, double> HebiThread::GetJointFeedbackMap(
 
         // Retrieve value based on feedback type
         if (type == Actuator::Feedback::kCommandPos) {
-            val = feedback->getPositionCommand()[i] * kRadToDeg;
+            val = feedback->getPositionCommand()[i] * Motion::kRadToDeg;
         } else if (type == Actuator::Feedback::kCommandVel) {
-            val = feedback->getVelocityCommand()[i] * kRadToDeg;
+            val = feedback->getVelocityCommand()[i] * Motion::kRadToDeg;
         } else if (type == Actuator::Feedback::kCommandTorque) {
             val = feedback->getEffortCommand()[i];
         } else if (type == Actuator::Feedback::kActualPos) {
-            val = feedback->getPosition()[i] * kRadToDeg;
+            val = feedback->getPosition()[i] * Motion::kRadToDeg;
         } else if (type == Actuator::Feedback::kActualVel) {
-            val = feedback->getVelocity()[i] * kRadToDeg;
+            val = feedback->getVelocity()[i] * Motion::kRadToDeg;
         } else if (type == Actuator::Feedback::kActualTorque) {
             val = feedback->getEffort()[i];
         } else {
@@ -361,7 +347,7 @@ std::unordered_map<Joint::Name, double> HebiThread::GetJointFeedbackMap(
     // Send J3 position for manipulator pitch correction
     if (type == Actuator::Feedback::kActualPos) {
         emit InformPitch(feedback->getPosition()[Actuator::Name::kJ3]
-                         * kRadToDeg);
+                         * Motion::kRadToDeg);
     }
 #endif
 
@@ -535,8 +521,9 @@ double HebiThread::UpdateTrajectoryRate() {
             movement_en_ = false;
 
             logger_->Info("Movement disabled due to high torque ("
-                          + FormatDouble(arm_torque_r) + " Nm > "
-                          + FormatDouble(reactive_cw_upper_bound_) + " Nm)");
+                          + Motion::FormatNum(arm_torque_r) + " Nm > "
+                          + Motion::FormatNum(reactive_cw_upper_bound_)
+                          + " Nm)");
         } else {  // movement is disabled
             emit ReportArmTorque(arm_torque_theta);
         }
@@ -556,8 +543,9 @@ double HebiThread::UpdateTrajectoryRate() {
         if (!movement_en_) {
             movement_en_ = true;
 
-            logger_->Info("Movement re-enabled (" + FormatDouble(arm_torque_r)
-                          + " Nm < " + FormatDouble(off_bound) + " Nm)");
+            logger_->Info("Movement re-enabled ("
+                          + Motion::FormatNum(arm_torque_r) + " Nm < "
+                          + Motion::FormatNum(off_bound) + " Nm)");
         }
     }
 
@@ -856,10 +844,10 @@ void HebiThread::StartSweep(const Motion::SweepRequest& sweep) {
     if (!(sweep.vel > 0.0) || sweep.vel > vel_limit || !(sweep.ramp_dist > 0.0)
         || dir * (ramp_start - ramp_end) < 0.0
         || dir * (ramp_end - pitch_start) <= 0.0) {
-        logger_->Error("Rejected sweep: speed=" + FormatDouble(sweep.vel, 4)
-                       + " rad/s (limit " + FormatDouble(vel_limit, 4)
-                       + "), from " + FormatDouble(pitch_start, 3) + " to "
-                       + FormatDouble(sweep.to, 3) + " rad");
+        logger_->Error("Rejected sweep: speed=" + Motion::FormatNum(sweep.vel, 4)
+                       + " rad/s (limit " + Motion::FormatNum(vel_limit, 4)
+                       + "), from " + Motion::FormatNum(pitch_start, 3) + " to "
+                       + Motion::FormatNum(sweep.to, 3) + " rad");
         motion_controller_->CancelCalibration();
         emit ErrorThrown("HEBI - Friction sweep rejected (see the log for the "
                          "reason)!");
@@ -901,8 +889,8 @@ void HebiThread::StartSweep(const Motion::SweepRequest& sweep) {
         trajectory_ = std::move(trajectory);
     }
 
-    logger_->Debug("Started sweep to " + FormatDouble(sweep.to, 3) + " rad at "
-                   + FormatDouble(sweep.vel, 4) + " rad/s");
+    logger_->Debug("Started sweep to " + Motion::FormatNum(sweep.to, 3)
+                   + " rad at " + Motion::FormatNum(sweep.vel, 4) + " rad/s");
 }
 
 /**
@@ -1086,7 +1074,7 @@ void HebiThread::SetVelLimits(const hebi::GroupCommand& safety_cmd,
         if (!found) {
             defaulted_str += " " + names_[i];
         }
-        limits_str += (i > 0 ? ", " : "") + FormatDouble(vel_limits(i), 3);
+        limits_str += (i > 0 ? ", " : "") + Motion::FormatNum(vel_limits(i), 3);
     }
 
     {
@@ -1179,7 +1167,7 @@ void HebiThread::CheckTemperature() {
     // Firmware limiting output: abort
     if (limited_idx && !temp_limited_) {
         logger_->Error(names_[*limited_idx] + " output limited by firmware ("
-                       + FormatDouble(temps[*limited_idx], 1) + " C)");
+                       + Motion::FormatNum(temps[*limited_idx], 1) + " C)");
         emit ThermalLimitReached(QString::fromStdString(names_[*limited_idx]));
     }
     temp_limited_ = limited_idx.has_value();
@@ -1191,8 +1179,9 @@ void HebiThread::CheckTemperature() {
     if (!temp_warned_ && temps[hottest_idx] >= kWarnWindingTemp) {
         temp_warned_ = true;
         logger_->Warn(names_[hottest_idx] + " motor winding at "
-                      + FormatDouble(temps[hottest_idx], 1) + " C (warning at "
-                      + FormatDouble(kWarnWindingTemp, 0) + " C)");
+                      + Motion::FormatNum(temps[hottest_idx], 1)
+                      + " C (warning at "
+                      + Motion::FormatNum(kWarnWindingTemp, 0) + " C)");
     } else if (temp_warned_
                && temps[hottest_idx] < kWarnWindingTemp - kWarnTempHysteresis) {
         temp_warned_ = false;
@@ -1222,9 +1211,9 @@ QString HebiThread::GetTelemetry() const {
 
     // Convert data, if necessary
     for (int i = 0; i < n_actuators_; ++i) {
-        a_vel_[i] = vel[i] * kRadToDeg;
-        defl_[i] = defl[i] * kRadToDeg;
-        defl_vel_[i] = defl_vel[i] * kRadToDeg;
+        a_vel_[i] = vel[i] * Motion::kRadToDeg;
+        defl_[i] = defl[i] * Motion::kRadToDeg;
+        defl_vel_[i] = defl_vel[i] * Motion::kRadToDeg;
         volt_[i] = volt[i];
         curr_[i] = curr[i];
         temp_[i] = temp[i];
@@ -1291,12 +1280,12 @@ void HebiThread::PublishState() {
     for (int i = 0; i < n_actuators_; ++i) {
         const auto joint = static_cast<Joint::Name>(i);
 
-        state_msg_.position[i] = actual_pos_map.at(joint) * kDegToRad;
-        state_msg_.velocity[i] = actual_vel_map.at(joint) * kDegToRad;
+        state_msg_.position[i] = actual_pos_map.at(joint) * Motion::kDegToRad;
+        state_msg_.velocity[i] = actual_vel_map.at(joint) * Motion::kDegToRad;
         state_msg_.effort[i] = actual_eff_map.at(joint);
 
-        target_msg_.position[i] = command_pos_map.at(joint) * kDegToRad;
-        target_msg_.velocity[i] = command_vel_map.at(joint) * kDegToRad;
+        target_msg_.position[i] = command_pos_map.at(joint) * Motion::kDegToRad;
+        target_msg_.velocity[i] = command_vel_map.at(joint) * Motion::kDegToRad;
         target_msg_.effort[i] = command_eff_map.at(joint);
     }
 
@@ -1591,7 +1580,7 @@ void HebiThread::SetTarget(const std::vector<double>& target) {
     // Prepare targets and begin motion
     const Eigen::VectorXd target_pos =
         Eigen::Map<const Eigen::VectorXd>(target.data(), target.size())
-        * kDegToRad;
+        * Motion::kDegToRad;
 
 #if LIBRA_VERSION == 2
     if (Motion::UsesMotionController(motion_mode_)) {
@@ -1874,8 +1863,9 @@ void HebiThread::StartTwoAngleCalibration(const double& deg_a,
     if (!CanCalibrate()) {
         return;
     }
-    if (!motion_controller_->StartTwoAngleCalibration(deg_a * kDegToRad,
-                                                      deg_b * kDegToRad)) {
+    if (!motion_controller_->StartTwoAngleCalibration(deg_a * Motion::kDegToRad,
+                                                      deg_b
+                                                          * Motion::kDegToRad)) {
         emit ErrorThrown("HEBI - Can't start the two-angle calibration (see "
                          "the log for the reason)!");
         return;
@@ -1899,7 +1889,8 @@ void HebiThread::StartFrictionCalibration(const double& deg_a,
         return;
     }
     if (!motion_controller_
-             ->StartFrictionCalibration(deg_a * kDegToRad, deg_b * kDegToRad,
+             ->StartFrictionCalibration(deg_a * Motion::kDegToRad,
+                                        deg_b * Motion::kDegToRad,
                                         std::min(kMaxSweepVel,
                                                  GetPitchVelLimit()))) {
         emit ErrorThrown("HEBI - Can't start the friction calibration (see "
