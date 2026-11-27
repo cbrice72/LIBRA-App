@@ -117,55 +117,12 @@ class MainWindow : public QMainWindow {
 #endif
 
   signals:
-    // --- Generic Commands ---
+    // --- Broadcasts (several receivers each) ---
 
     void EnableDebugMode(const bool& enabled);
-
-    void CommandMotionMode(const Motion::MotionMode& mode);
-    void EnableReactiveCw(const bool& enabled);
     void UpdateReactiveCwBounds(const double& lower_bound,
                                 const double& upper_bound);
-
-    // --- Arduino Commands ---
-
-    void ConnectWater(const QString& port_name);
-    void CommandWater(const Water::Side& side, const Water::State& state);
-
-    void ConnectFlow(const QString& port_name);
-
-#if LIBRA_VERSION == 1
-    void ConnectManip(const QString& port_name);
-    void CommandManip(const double& pan, const double& tilt,
-                      const bool& move_slow);
-#endif
-
-    // --- Actuator Commands ---
-
-    // HEBI
-
-    void CommandHebi(const std::vector<double>& deg);
-    void LoadHebiGains(const QString& file_path);
-    void LoadHebiSafety(const QString& file_path);
-
 #if LIBRA_VERSION == 2
-    void EnablePitchRelease(const bool& enabled);
-
-    void StartHebiLevelCal();
-    void StartHebiTwoAngleCal(const double& deg_a, const double& deg_b);
-    void StartHebiFrictionCal(const double& deg_a, const double& deg_b);
-    void CancelHebiCal();
-
-    void EnableModelLogging(const bool& enabled);
-#endif
-
-    // EPOS (Maxon)
-
-#if LIBRA_VERSION == 2
-    void ConnectEpos();
-    void CommandEpos(const std::vector<double>& deg);
-
-    // ETA
-
     void ReportEtaExtension(const double& extension);
 #endif
 

@@ -50,10 +50,10 @@ void MainWindow::on_pb_water_fill_A_clicked(bool checked) {
         ui_->pb_water_drain_A->setChecked(false);
 
         // Send signal
-        emit CommandWater(kTargetSide, Water::State::kFilling);
+        water_controller_->ForceCommand(kTargetSide, Water::State::kFilling);
     } else {
         // Return to stable state
-        emit CommandWater(kTargetSide, Water::State::kStopped);
+        water_controller_->ForceCommand(kTargetSide, Water::State::kStopped);
     }
 }
 
@@ -82,10 +82,10 @@ void MainWindow::on_pb_water_drain_A_clicked(bool checked) {
         ui_->pb_water_fill_A->setChecked(false);
 
         // Send signal
-        emit CommandWater(kTargetSide, Water::State::kDraining);
+        water_controller_->ForceCommand(kTargetSide, Water::State::kDraining);
     } else {
         // Return to stable state
-        emit CommandWater(kTargetSide, Water::State::kStopped);
+        water_controller_->ForceCommand(kTargetSide, Water::State::kStopped);
     }
 }
 
@@ -105,10 +105,10 @@ void MainWindow::on_pb_water_fill_B_clicked(bool checked) {
         ui_->pb_water_drain_B->setChecked(false);
 
         // Send signal
-        emit CommandWater(Water::Side::kB, Water::State::kFilling);
+        water_controller_->ForceCommand(Water::Side::kB, Water::State::kFilling);
     } else {
         // Return to stable state
-        emit CommandWater(Water::Side::kB, Water::State::kStopped);
+        water_controller_->ForceCommand(Water::Side::kB, Water::State::kStopped);
     }
 }
 
@@ -127,10 +127,11 @@ void MainWindow::on_pb_water_drain_B_clicked(bool checked) {
         ui_->pb_water_fill_B->setChecked(false);
 
         // Send signal
-        emit CommandWater(Water::Side::kB, Water::State::kDraining);
+        water_controller_->ForceCommand(Water::Side::kB,
+                                        Water::State::kDraining);
     } else {
         // Return to stable state
-        emit CommandWater(Water::Side::kB, Water::State::kStopped);
+        water_controller_->ForceCommand(Water::Side::kB, Water::State::kStopped);
     }
 }
 #endif

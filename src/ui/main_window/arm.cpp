@@ -113,10 +113,10 @@ void MainWindow::SendJointTargets(const std::vector<double>& targets) {
 
     // Send command(s)
 #if LIBRA_VERSION == 1
-    emit CommandHebi(actuator_targets);
+    hebi_thread_->SetTarget(actuator_targets);
 #elif LIBRA_VERSION == 2
-    emit CommandEpos({actuator_targets[Actuator::kYaw]});
-    emit CommandHebi({actuator_targets[Actuator::kPitch]});
+    epos_thread_->SetTarget({actuator_targets[Actuator::kYaw]});
+    hebi_thread_->SetTarget({actuator_targets[Actuator::kPitch]});
 #endif
 
     previous_target_ = std::exchange(current_target_, targets);
@@ -183,7 +183,7 @@ bool MainWindow::SwitchGains(const std::vector<double>& target) {
 
     logger_->Info(std::string("Automatic gains: ") + (far ? "far" : "near")
                   + " (tip reach " + Motion::FormatNum(reach) + " m)");
-    emit LoadHebiGains(gains);
+    hebi_thread_->LoadGains(gains);
     if (gains_file_ != gains) {
         logger_->Error("Move cancelled; automatic gains didn't load");
         return false;
@@ -366,7 +366,7 @@ void MainWindow::on_cb_gains_activated(int index) {
 
     logger_->Info("Gains set to " + name.toStdString() + " ("
                   + file.toStdString() + ")");
-    emit LoadHebiGains(file);
+    hebi_thread_->LoadGains(file);
 }
 
 #if LIBRA_VERSION == 2
@@ -399,7 +399,7 @@ void MainWindow::on_pb_release_pitch_toggled(bool checked) {
         }
     }
 
-    emit EnablePitchRelease(checked);
+    hebi_thread_->EnablePitchRelease(checked);
 }
 
 /**

@@ -175,7 +175,7 @@ MainWindow::MainWindow(QWidget* parent)
 #elif LIBRA_VERSION == 2
     motion_controller_->EnableInertiaFeedforward(
         ui_->a_motion_inertia_ff->isChecked());
-    emit EnableModelLogging(ui_->a_motion_model_logging->isChecked());
+    hebi_thread_->EnableModelLogging(ui_->a_motion_model_logging->isChecked());
 #endif
 
     // Component auto-connect
@@ -573,9 +573,9 @@ void MainWindow::InitializeElementMaps() {
 void MainWindow::InitializeDeviceManagers() {
     // ========== Water Controller ==========
 
-    // NOTE: Since the underlying GenericSerialDevice is QTimer-driven and
-    //       asynchronous, we set up signal/slot connections much like we do
-    //       with QThreads. This is not necessary with CameraManager, which is
+    // NOTE: The underlying GenericSerialDevice is QTimer-driven and
+    //       asynchronous, so it reports back through signals much like the
+    //       QThreads do. This is not necessary with CameraManager, which is
     //       different by nature.
 
     water_controller_ = new WaterController(this, debug_mode_);
@@ -583,15 +583,8 @@ void MainWindow::InitializeDeviceManagers() {
     // MainWindow signals
     connect(this, &MainWindow::EnableDebugMode,  // update debug mode
             water_controller_, &WaterController::SetDebugMode);
-    connect(this, &MainWindow::ConnectWater,  // connect
-            water_controller_, &WaterController::Connect);
     connect(ui_->a_water_cw_disconnect, &QAction::triggered,  // disconnect
             water_controller_, &WaterController::Disconnect);
-
-    connect(this, &MainWindow::EnableReactiveCw,  // automatic compensation
-            water_controller_, &WaterController::EnableReactiveCw);
-    connect(this, &MainWindow::CommandWater,  // force specific command
-            water_controller_, &WaterController::ForceCommand);
 
     // MainWindow slots
     connect(water_controller_, &WaterController::Connected,  // update UI
@@ -620,8 +613,6 @@ void MainWindow::InitializeDeviceManagers() {
     // MainWindow signals
     connect(this, &MainWindow::EnableDebugMode,  // update debug mode
             flow_controller_, &FlowController::SetDebugMode);
-    connect(this, &MainWindow::ConnectFlow,  // connect
-            flow_controller_, &FlowController::Connect);
     connect(ui_->a_water_flow_disconnect, &QAction::triggered,  // disconnect
             flow_controller_, &FlowController::Disconnect);
 
@@ -650,15 +641,11 @@ void MainWindow::InitializeDeviceManagers() {
 
     connect(this, &MainWindow::EnableDebugMode,  // update debug mode
             manip_controller_, &ManipController::SetDebugMode);
-    connect(this, &MainWindow::ConnectManip,  // connect
-            manip_controller_, &ManipController::Connect);
     connect(ui_->a_manip_disconnect, &QAction::triggered,  // disconnect
             manip_controller_, &ManipController::Disconnect);
 
     connect(ui_->a_manip_enable_auto_correction, &QAction::toggled,  // leveling
             manip_controller_, &ManipController::EnablePitchCorrection);
-    connect(this, &MainWindow::CommandManip,  // update targets
-            manip_controller_, &ManipController::SetTarget);
 
     // MainWindow slots
     connect(manip_controller_, &ManipController::Connected,  // update UI
@@ -740,40 +727,16 @@ void MainWindow::InitializeThreads() {
     connect(ui_->a_hebi_disconnect, &QAction::triggered,  // disconnect HEBI
             hebi_thread_, &HebiThread::Disconnect);
 
-    connect(this, &MainWindow::CommandHebi,  // update HEBI target(s)
-            hebi_thread_, &HebiThread::SetTarget);
     connect(ui_->pb_arm_stop, &QPushButton::clicked,  // stop ALL actuators
             hebi_thread_, &HebiThread::Stop);
 
-    connect(this, &MainWindow::LoadHebiGains,  // load new gains
-            hebi_thread_, &HebiThread::LoadGains);
-    connect(this, &MainWindow::LoadHebiSafety,  // load new safety limits
-            hebi_thread_, &HebiThread::LoadSafety);
     connect(ui_->a_hebi_log_start, &QAction::triggered,  // start new hebilog
             hebi_thread_, &HebiThread::StartHebiLog);
     connect(ui_->a_hebi_log_stop, &QAction::triggered,  // stop current hebilog
             hebi_thread_, &HebiThread::StopHebiLog);
 
-    connect(this, &MainWindow::CommandMotionMode,  // set motion mode
-            hebi_thread_, &HebiThread::SetMotionMode);
     connect(this, &MainWindow::UpdateReactiveCwBounds,  // update limits
             hebi_thread_, &HebiThread::SetReactiveCwBounds);
-
-#if LIBRA_VERSION == 2
-    connect(this, &MainWindow::EnablePitchRelease,  // stop commanding pitch
-            hebi_thread_, &HebiThread::EnablePitchRelease);
-
-    connect(this, &MainWindow::StartHebiLevelCal,  // calibrate: level
-            hebi_thread_, &HebiThread::StartLevelCalibration);
-    connect(this, &MainWindow::StartHebiTwoAngleCal,  // calibrate: two angles
-            hebi_thread_, &HebiThread::StartTwoAngleCalibration);
-    connect(this, &MainWindow::StartHebiFrictionCal,  // calibrate: friction
-            hebi_thread_, &HebiThread::StartFrictionCalibration);
-    connect(this, &MainWindow::CancelHebiCal,  // cancel calibration
-            hebi_thread_, &HebiThread::CancelCalibration);
-    connect(this, &MainWindow::EnableModelLogging,  // periodic model log
-            hebi_thread_, &HebiThread::EnableModelLogging);
-#endif
 
     // MainWindow slots
     connect(hebi_thread_, &HebiThread::ErrorThrown,  // handle errors
@@ -844,13 +807,9 @@ void MainWindow::InitializeThreads() {
     connect(this, &MainWindow::EnableDebugMode,  // update debug mode
             epos_thread_, &EposThread::SetDebugMode);
 
-    connect(this, &MainWindow::ConnectEpos,  // connect to EPOS
-            epos_thread_, &EposThread::Connect);
     connect(ui_->a_epos_disconnect, &QAction::triggered,  // disconnect EPOS
             epos_thread_, &EposThread::Disconnect);
 
-    connect(this, &MainWindow::CommandEpos,  // update EPOS target(s)
-            epos_thread_, &EposThread::SetTarget);
     connect(ui_->pb_arm_stop, &QPushButton::clicked,  // stop ALL actuators
             epos_thread_, &EposThread::Stop);
 
@@ -950,8 +909,8 @@ void MainWindow::SetMotionMode(const Motion::MotionMode& mode) {
 
     // Components
     const bool reactive_cw_en = (mode != Motion::MotionMode::kManual);
-    emit CommandMotionMode(mode);
-    emit EnableReactiveCw(reactive_cw_en);
+    hebi_thread_->SetMotionMode(mode);
+    water_controller_->EnableReactiveCw(reactive_cw_en);
 
     // UI widgets
     ui_->cb_motion_mode->setCurrentIndex(
@@ -1355,7 +1314,7 @@ void MainWindow::HandleHebiConnChanged(const bool& connected) {
     // Load non-default gains
     const QString gains = ui_->cb_gains->currentData().toString();
     if (connected && !gains.isEmpty() && gains != kGainsDefaultFile) {
-        emit LoadHebiGains(gains);
+        hebi_thread_->LoadGains(gains);
     }
 }
 

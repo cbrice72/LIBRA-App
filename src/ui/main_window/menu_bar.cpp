@@ -606,7 +606,7 @@ void MainWindow::on_a_motion_calibrate_level_triggered() {
         return;
     }
 
-    emit StartHebiLevelCal();
+    hebi_thread_->StartLevelCalibration();
 }
 
 /**
@@ -646,7 +646,7 @@ void MainWindow::on_a_motion_calibrate_two_angle_triggered() {
     }
 
     // Motion controller checks spacing, and reports any failures
-    emit StartHebiTwoAngleCal(sb_a->value(), sb_b->value());
+    hebi_thread_->StartTwoAngleCalibration(sb_a->value(), sb_b->value());
 }
 
 /**
@@ -686,7 +686,7 @@ void MainWindow::on_a_motion_calibrate_friction_triggered() {
     }
 
     // Motion controller checks width and duration, and reports any failures
-    emit StartHebiFrictionCal(sb_lo->value(), sb_hi->value());
+    hebi_thread_->StartFrictionCalibration(sb_lo->value(), sb_hi->value());
 }
 
 /**
@@ -694,7 +694,7 @@ void MainWindow::on_a_motion_calibrate_friction_triggered() {
  *        Cancels a running calibration.
  */
 void MainWindow::on_a_motion_calibrate_cancel_triggered() {
-    emit CancelHebiCal();
+    hebi_thread_->CancelCalibration();
 }
 
 /**
@@ -826,7 +826,7 @@ void MainWindow::on_a_motion_calibration_clear_triggered() {
  * @param checked Whether to log the model's values
  */
 void MainWindow::on_a_motion_model_logging_toggled(bool checked) {
-    emit EnableModelLogging(checked);
+    hebi_thread_->EnableModelLogging(checked);
 }
 #endif
 
@@ -875,7 +875,7 @@ void MainWindow::on_a_epos_connect_triggered() {
         }
     }
 
-    emit ConnectEpos();
+    epos_thread_->Connect();
 }
 
 /**
@@ -967,7 +967,7 @@ void MainWindow::on_a_hebi_load_gains_triggered() {
     ui_->cb_gains->setCurrentIndex(custom);
 
     logger_->Info("Gains set to Custom (" + file_path.toStdString() + ")");
-    emit LoadHebiGains(file_path);
+    hebi_thread_->LoadGains(file_path);
 }
 
 /**
@@ -990,7 +990,7 @@ void MainWindow::on_a_hebi_load_safety_triggered() {
         return;
     }
 
-    emit LoadHebiSafety(file_path);
+    hebi_thread_->LoadSafety(file_path);
 }
 
 /**
@@ -1087,7 +1087,7 @@ void MainWindow::on_a_manip_connect_triggered() {
         return;
     }
 
-    emit ConnectManip(port_name);
+    manip_controller_->Connect(port_name);
 }
 #endif
 
@@ -1151,7 +1151,7 @@ void MainWindow::on_a_water_cw_connect_triggered() {
         return;
     }
 
-    emit ConnectWater(port_name);
+    water_controller_->Connect(port_name);
 }
 
 /**
@@ -1168,7 +1168,7 @@ void MainWindow::on_a_water_flow_connect_triggered() {
         return;
     }
 
-    emit ConnectFlow(port_name);
+    flow_controller_->Connect(port_name);
 }
 
 /**

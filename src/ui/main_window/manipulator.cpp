@@ -35,8 +35,8 @@ constexpr bool kManipMoveFast = false;
  *       pitch; it is not directly commanded here.
  */
 void MainWindow::on_pb_manip_slow_clicked() {
-    emit CommandManip(ui_->sb_manip_pan->value(), ui_->sb_manip_tilt->value(),
-                      kManipMoveSlow);
+    manip_controller_->SetTarget(ui_->sb_manip_pan->value(),
+                                 ui_->sb_manip_tilt->value(), kManipMoveSlow);
 }
 
 /**
@@ -46,6 +46,6 @@ void MainWindow::on_pb_manip_slow_clicked() {
  *       pitch; it is not directly commanded here.
  */
 void MainWindow::on_pb_manip_fast_clicked() {
-    emit CommandManip(ui_->sb_manip_pan->value(), ui_->sb_manip_tilt->value(),
-                      kManipMoveFast);
+    manip_controller_->SetTarget(ui_->sb_manip_pan->value(),
+                                 ui_->sb_manip_tilt->value(), kManipMoveFast);
 }
