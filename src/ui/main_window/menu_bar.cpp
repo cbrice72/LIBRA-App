@@ -106,7 +106,6 @@ QString QueryDeviceId(const QSerialPortInfo& port_info,
         return {};  // failed to open port
     }
 
-    QByteArray response;
     for (int i = 0; i < kMaxRetries; ++i) {
         // Attempt to query the device ID
         port.write("?");

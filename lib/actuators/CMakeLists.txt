@@ -1,11 +1,11 @@
 ################################################################################
 # @file   CMakeLists.txt
-# @brief  Project threads CMakeLists file.
+# @brief  Actuators module CMakeLists file.
 #
 # @author Christian Brice
 ################################################################################
 
-# ========================= ACTUATOR THREAD =========================
+# ========================= ACTUATORS =========================
 
 # Check whether the third-party directories are defined
 if(LIBRA_VERSION EQUAL 2 AND NOT DEFINED EPOS_DIR)
@@ -41,17 +41,11 @@ if(LIBRA_VERSION EQUAL 2)
     )
 endif()
 
-qt_add_library(actuator_thread STATIC ${SRC_FILES})
+qt_add_library(actuators STATIC ${SRC_FILES})
 
 # Ensure this module packages the necessary headers
-set(HEBI_INCLUDE_DIRS
-    "${HEBI_DIR}/src"
-    "${HEBI_DIR}/hebi/include"
-    "${HEBI_DIR}/Eigen"
-)
-
 target_include_directories(
-    actuator_thread
+    actuators
     # HEBI
     PUBLIC ${HEBI_INCLUDE_DIRS}
     # Make this directory available to consumers
@@ -60,7 +54,7 @@ target_include_directories(
 
 # Tell the linker which libraries to link against
 target_link_libraries(
-    actuator_thread
+    actuators
     # Project
     PUBLIC common logger util
     # Qt
@@ -71,16 +65,14 @@ target_link_libraries(
 
 if(LIBRA_VERSION EQUAL 2)
     # Additional includes and libraries for the EPOS actuator
-    set(EPOS_INCLUDE_DIRS "${EPOS_DIR}/include")
-
     target_include_directories(
-        actuator_thread
+        actuators
         # EPOS (Maxon)
         PUBLIC ${EPOS_INCLUDE_DIRS}
     )
 
     target_link_libraries(
-        actuator_thread
+        actuators
         # EPOS (Maxon)
         PRIVATE -lEposCmd
     )
@@ -88,10 +80,10 @@ endif()
 
 if(LIBRA_VERSION EQUAL 2)
     # HebiThread is provided a motion controller to use
-    target_link_libraries(actuator_thread PUBLIC motion_controller)
+    target_link_libraries(actuators PUBLIC motion_controller)
 endif()
 
 if(BUILD_WITH_ROS2)
     # Additional includes and libraries for ROS2 integration
-    ament_target_dependencies(actuator_thread PUBLIC rclcpp sensor_msgs)
+    ament_target_dependencies(actuators PUBLIC rclcpp sensor_msgs)
 endif()

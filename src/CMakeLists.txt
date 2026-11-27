@@ -10,9 +10,6 @@
 # Set common variables
 set(RESOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/ui/res")
 
-# Add project modules
-add_subdirectory(thread) # actuator_thread
-
 # Collect project source files
 add_subdirectory(ui) # UI_SOURCE, various dialogs
 add_subdirectory(widgets) # WIDGET_SOURCE
@@ -44,12 +41,10 @@ target_include_directories(
 )
 
 # Tell the linker which libraries to link against
-set(LIBRA_LIBRARIES arduino_manager camera_manager common logger util)
+set(LIBRA_LIBRARIES actuators arduino_manager camera_manager common logger util)
 if(LIBRA_VERSION EQUAL 2)
     list(APPEND LIBRA_LIBRARIES motion_controller)
 endif()
-
-set(LIBRA_THREADS actuator_thread)
 
 set(LIBRA_DIALOGS open_serial_dialog reactive_cw_dialog)
 if(LIBRA_VERSION EQUAL 2)
@@ -60,7 +55,6 @@ target_link_libraries(
     libra_app_qt
     # Project
     PRIVATE ${LIBRA_LIBRARIES}
-    PRIVATE ${LIBRA_THREADS}
     PRIVATE ${LIBRA_DIALOGS}
     # Qt
     PRIVATE Qt${QT_VERSION_MAJOR}::Core
