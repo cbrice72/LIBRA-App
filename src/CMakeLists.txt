@@ -50,7 +50,7 @@ if(LIBRA_VERSION EQUAL 2)
     list(APPEND LIBRA_LIBRARIES motion_controller)
 endif()
 
-set(LIBRA_DIALOGS open_serial_dialog reactive_cw_dialog)
+set(LIBRA_DIALOGS open_serial_dialog prompt_dialog reactive_cw_dialog)
 if(LIBRA_VERSION EQUAL 2)
     list(APPEND LIBRA_DIALOGS open_epos_dialog)
 endif()

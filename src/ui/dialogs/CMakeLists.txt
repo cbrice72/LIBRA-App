@@ -76,6 +76,29 @@ target_link_libraries(
     PUBLIC Qt${QT_VERSION_MAJOR}::SerialPort
 )
 
+# ========================= PROMPT DIALOG =========================
+
+# Create and configure the module
+qt_add_library(
+    prompt_dialog
+    STATIC
+    ${CMAKE_CURRENT_SOURCE_DIR}/prompt_dialog.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/prompt_dialog.cpp
+)
+
+target_include_directories(
+    prompt_dialog
+    # Make this directory available to consumers
+    INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}
+)
+
+# Tell the linker which libraries to link against
+target_link_libraries(
+    prompt_dialog
+    # Qt
+    PUBLIC Qt${QT_VERSION_MAJOR}::Widgets
+)
+
 # ========================= REACTIVE COUNTERWEIGHT DIALOG =========================
 
 # Create and configure the module

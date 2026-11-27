@@ -6,7 +6,7 @@
 ################################################################################
 
 # Add UI modules
-add_subdirectory(dialogs)  # open_serial_dialog, reactive_cw_dialog, [open_epos_dialog]
+add_subdirectory(dialogs)  # open_serial_dialog, prompt_dialog, reactive_cw_dialog, [open_epos_dialog]
 add_subdirectory(main_window)  # UI_SOURCE
 add_subdirectory(panels)  # PANEL_SOURCE
 
