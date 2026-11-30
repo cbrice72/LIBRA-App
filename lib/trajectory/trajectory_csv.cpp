@@ -9,6 +9,7 @@
 #include "trajectory_csv.h"
 
 // C++ Standard Library Headers
+#include <cmath>
 #include <string>
 
 // Other Library Headers
@@ -129,6 +130,7 @@ std::optional<std::vector<TrajectoryStep>> ReadTrajectoryCsv(
             const auto joint = static_cast<Joint::Name>(i);
             const QString field = fields[joint_columns[i]].trimmed();
             const double deg = field.toDouble(&is_number);
+            is_number &= std::isfinite(deg);  // reject NaN
             const auto& [min, max] = limits.at(i);
 
             if (!is_number) {
@@ -151,6 +153,7 @@ std::optional<std::vector<TrajectoryStep>> ReadTrajectoryCsv(
                                                : fields[hold_column].trimmed();
         if (!hold.isEmpty()) {
             const double hold_s = hold.toDouble(&is_number);
+            is_number &= std::isfinite(hold_s);  // reject inf
             if (!is_number || !(hold_s >= 0.0)) {
                 logger.Warn(where + "hold_s \"" + hold.toStdString()
                             + "\" not a time >= 0");
