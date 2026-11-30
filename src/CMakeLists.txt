@@ -45,7 +45,15 @@ target_include_directories(
 )
 
 # Tell the linker which libraries to link against
-set(LIBRA_LIBRARIES actuators arduino_manager camera_manager common logger util)
+set(LIBRA_LIBRARIES
+    actuators
+    arduino_manager
+    camera_manager
+    common
+    logger
+    trajectory
+    util
+)
 if(LIBRA_VERSION EQUAL 2)
     list(APPEND LIBRA_LIBRARIES motion_controller)
 endif()
