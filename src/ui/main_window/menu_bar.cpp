@@ -392,6 +392,11 @@ void MainWindow::on_a_motion_calibrate_level_triggered() {
  *        two-angle calibration.
  */
 void MainWindow::on_a_motion_calibrate_two_angle_triggered() {
+    if (std::isnan(actual_pose_[Joint::Name::kPitch])) {
+        HandleCriticalError("Calibration - No pitch feedback yet!");
+        return;
+    }
+
     const double limit = Motion::kMaxCalibrationAngle * Motion::kRadToDeg;
 
     PromptDialog dialog(
@@ -405,11 +410,7 @@ void MainWindow::on_a_motion_calibrate_two_angle_triggered() {
     QFormLayout* form = dialog.GetForm();
 
     // Center suggested window on the current pitch angle (nearest whole deg)
-    const double center = std::round(
-        feedback_element_map_.at(Joint::Name::kPitch)
-            .at(Actuator::Feedback::kActualPos)
-            ->text()
-            .toDouble());
+    const double center = std::round(actual_pose_[Joint::Name::kPitch]);
     auto* sb_a = MakeAngleSpinBox(&dialog, center + kDefaultCalHalfWindow,
                                   limit);
     auto* sb_b = MakeAngleSpinBox(&dialog, center - kDefaultCalHalfWindow,
@@ -432,6 +433,11 @@ void MainWindow::on_a_motion_calibrate_two_angle_triggered() {
  *        calibration.
  */
 void MainWindow::on_a_motion_calibrate_friction_triggered() {
+    if (std::isnan(actual_pose_[Joint::Name::kPitch])) {
+        HandleCriticalError("Calibration - No pitch feedback yet!");
+        return;
+    }
+
     const double limit = Motion::kMaxCalibrationAngle * Motion::kRadToDeg;
 
     PromptDialog dialog(
@@ -445,11 +451,7 @@ void MainWindow::on_a_motion_calibrate_friction_triggered() {
     QFormLayout* form = dialog.GetForm();
 
     // Center suggested window on the current pitch angle (nearest whole deg)
-    const double center = std::round(
-        feedback_element_map_.at(Joint::Name::kPitch)
-            .at(Actuator::Feedback::kActualPos)
-            ->text()
-            .toDouble());
+    const double center = std::round(actual_pose_[Joint::Name::kPitch]);
     auto* sb_lo = MakeAngleSpinBox(&dialog, center - kDefaultFrictionHalfWindow,
                                    limit);
     auto* sb_hi = MakeAngleSpinBox(&dialog, center + kDefaultFrictionHalfWindow,
