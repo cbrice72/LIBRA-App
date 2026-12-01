@@ -42,7 +42,8 @@
  * !Uncategorized
  */
 
-constexpr int kPrecision = 1;  // i.e., "0.1"
+constexpr int kPrecision = 1;        // i.e., "0.1"
+constexpr int kInfoLifespan = 4000;  // 4s timer for non-hover status tips
 constexpr double kBuildInfoOpacity = 0.6;
 
 #if LIBRA_VERSION == 2
@@ -488,8 +489,15 @@ void MainWindow::ConfigureUi() {
 
     // ========== Camera ==========
 
-    connect(ui_->pb_camera_refresh, &QPushButton::clicked,     // when clicked,
-            ui_->a_refresh_camera_list, &QAction::triggered);  // refresh list
+    ui_->w_camera->SetDebugMode(debug_mode_);
+    connect(this, &MainWindow::EnableDebugMode,  // update debug mode
+            ui_->w_camera, &CameraPanel::SetDebugMode);
+    connect(ui_->a_refresh_camera_list, &QAction::triggered,  // refresh list
+            ui_->w_camera, &CameraPanel::RefreshList);
+    connect(ui_->w_camera, &CameraPanel::ReportInfo,  // show status tip
+            this, [this](const QString& text) {
+                statusBar()->showMessage(text, kInfoLifespan);
+            });
 
     // ========== Diagnostics ==========
 
@@ -575,8 +583,7 @@ void MainWindow::InitializeDeviceManagers() {
 
     // NOTE: The underlying GenericSerialDevice is QTimer-driven and
     //       asynchronous, so it reports back through signals much like the
-    //       QThreads do. This is not necessary with CameraManager, which is
-    //       different by nature.
+    //       QThreads do.
 
     water_controller_ = new WaterController(this, debug_mode_);
 
@@ -656,11 +663,6 @@ void MainWindow::InitializeDeviceManagers() {
     connect(manip_controller_, &ManipController::ReportPosition,  // state
             this, &MainWindow::HandleManipPosition);
 #endif
-
-    // ========== Camera Manager ==========
-
-    // NOTE: Created when a camera is selected ("Connect All" selects first
-    //       available; see on_cb_camera_name_currentTextChanged)
 }
 
 /**

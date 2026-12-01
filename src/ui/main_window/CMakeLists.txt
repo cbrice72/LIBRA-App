@@ -12,7 +12,6 @@ set(UI_SOURCE
     ${RESOURCE_DIR}/resources.qrc
     # Main Window
     ${CMAKE_CURRENT_SOURCE_DIR}/arm.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/camera.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/main_window.h
     ${CMAKE_CURRENT_SOURCE_DIR}/main_window.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/main_window.ui

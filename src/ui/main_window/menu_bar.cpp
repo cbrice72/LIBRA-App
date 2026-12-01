@@ -28,7 +28,6 @@
 #include <QLineEdit>       // Qt::Widgets
 #include <QMessageBox>     // Qt::Widgets
 #include <QPixmap>         // Qt::Gui
-#include <QSignalBlocker>  // Qt::Core
 #include <QTextStream>     // Qt::Core
 
 // Project Headers
@@ -872,43 +871,7 @@ void MainWindow::on_a_manip_connect_triggered() {
 // !Sensors
 //------------------------------------------------------------------------------
 
-/**
- * @brief Event handler for "Sensors/Camera" menu action "Refresh Camera List".
- *        Populates the "Camera" tab's ComboBox with all detected cameras.
- */
-void MainWindow::on_a_refresh_camera_list_triggered() {
-    logger_->Debug("Checking available video inputs...");
-
-    // Populate silently (so a camera doesn't get selected)
-    {
-        const QSignalBlocker blocker(ui_->cb_camera_name);
-
-        ui_->cb_camera_name->clear();  // existing list may be stale
-        available_cameras_.clear();
-
-        const auto cameras = QMediaDevices::videoInputs();
-        for (const auto& camera : cameras) {
-            auto desc = camera.description();
-            ui_->cb_camera_name->addItem(desc);  // populate ComboBox
-            available_cameras_[desc] = QString(camera.id());
-        }
-        ui_->cb_camera_name->setCurrentIndex(-1);
-    }
-
-    // NOTE: The "CAPTURE", "RECORD", and "FLIP" buttons are only enabled when
-    //       a camera is selected (see on_cb_camera_name_currentTextChanged)
-    if (available_cameras_.empty()) {
-        ui_->pb_camera_capture->setEnabled(false);
-        ui_->pb_camera_record->setEnabled(false);
-        ui_->pb_camera_flip_h->setEnabled(false);
-        ui_->pb_camera_flip_v->setEnabled(false);
-
-        logger_->Info("No cameras found");
-    } else {
-        logger_->Debug("Found " + std::to_string(available_cameras_.size())
-                       + " cameras");
-    }
-}
+// (none; actions are handled via signals)
 
 //------------------------------------------------------------------------------
 // !Water
@@ -1014,9 +977,7 @@ void MainWindow::on_a_connect_all_triggered() {
 
     // Sensors
     ui_->a_refresh_camera_list->trigger();
-    if (ui_->cb_camera_name->count() > 0) {
-        ui_->cb_camera_name->setCurrentIndex(0);  // display first camera found
-    }
+    ui_->w_camera->SelectFirst();
     ui_->a_lidar_connect->trigger();
 }
 

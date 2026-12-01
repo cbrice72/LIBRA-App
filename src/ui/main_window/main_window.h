@@ -33,7 +33,6 @@
 # include "libra2_motion_controller.h"
 #endif
 // - Device Managers
-#include "camera_manager.h"
 #include "flow_controller.h"
 #include "water_controller.h"
 #if LIBRA_VERSION == 1
@@ -180,8 +179,6 @@ class MainWindow : public QMainWindow {
     // Sensors Menu
     // (most actions are handled via signals, and thus don't need functions)
 
-    void on_a_refresh_camera_list_triggered();
-
     // Water Menu
 
     void on_a_water_cw_connect_triggered();
@@ -231,14 +228,6 @@ class MainWindow : public QMainWindow {
     void on_pb_manip_slow_clicked();
     void on_pb_manip_fast_clicked();
 #endif
-
-    // Camera (camera.cpp)
-
-    void on_cb_camera_name_currentTextChanged(const QString& sel);
-    void on_pb_camera_capture_clicked();
-    void on_pb_camera_record_clicked();
-    void on_pb_camera_flip_h_clicked();
-    void on_pb_camera_flip_v_clicked();
 
     // --- Uncategorized ---
 
@@ -303,6 +292,9 @@ class MainWindow : public QMainWindow {
     std::unordered_map<Joint::Name, QDoubleSpinBox*> target_spin_box_map_;
 
     // Arm
+    // NOTE: Not a panel like other areas, since targets and feedback are shared
+    //       by trajectory playback, calibration, and thermal aborts; a panel
+    //       would need more wiring than it removes.
 
     Motion::MotionMode motion_mode_{Motion::MotionMode::kManual};
     bool arm_moving_{false};        // any actuator moving
@@ -363,8 +355,6 @@ class MainWindow : public QMainWindow {
 #if LIBRA_VERSION == 1
     ManipController* manip_controller_{nullptr};  // manipulator Arduino control
 #endif
-    std::unique_ptr<CameraManager> camera_manager_;  // media device control
-    std::unordered_map<QString, QString> available_cameras_;  // name, path
 
     // Threads
 
