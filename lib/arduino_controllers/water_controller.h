@@ -78,7 +78,8 @@ class WaterController : public GenericSerialDevice {
     // --- Helper Functions ---
 
     void ClearCommand(const Water::Side& side = Water::Side::kAll);
-    void ModifyCommand(uint8_t new_bits);
+    void ModifyCommand(uint8_t new_bits,
+                       const Water::Side& side = Water::Side::kAll);
     void MapTorqueToCommand(const double& torque_dir);
     [[nodiscard]] bool InflowStalled();
 

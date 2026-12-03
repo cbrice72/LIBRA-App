@@ -152,24 +152,17 @@ void WaterController::ClearCommand(const Water::Side& side) {
 }
 
 /**
- * @brief Modifies the current water command. Automatically enforces mutual
- *        exclusivity between commands to the same fluid system side.
+ * @brief Modifies the water command of the given side(s).
  *
  * @param new_bits Bit(s) for the new command(s)
+ * @param side Side(s) the command replaces (kAll = entire command)
  *
  * @see kAIn kBIn kAOut kBOut
  */
-void WaterController::ModifyCommand(uint8_t new_bits) {
+void WaterController::ModifyCommand(uint8_t new_bits, const Water::Side& side) {
     new_bits &= kWaterCmdMask;  // ensure only lower 4 bits are used
 
-    // Mutually exclusive: if a side's bit is modified, clear both bits first
-    if ((new_bits & (kAIn | kAOut)) != 0) {
-        ClearCommand(Water::Side::kA);
-    }
-    if ((new_bits & (kBIn | kBOut)) != 0) {
-        ClearCommand(Water::Side::kB);
-    }
-
+    ClearCommand(side);
     water_cmd_[0] |= static_cast<char>(new_bits);
 }
 
@@ -471,7 +464,7 @@ void WaterController::ForceCommand(const Water::Side& side,
             mask |= (state == Water::State::kFilling) ? kBIn : kBOut;
         }
 
-        ModifyCommand(mask);
+        ModifyCommand(mask, side);
     }
 
     logger_->Info("Forced command to " + BytesToStr(water_cmd_)
