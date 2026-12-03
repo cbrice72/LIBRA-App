@@ -252,6 +252,8 @@ class MainWindow : public QMainWindow {
     void UpdateMotionStatus();
 #endif
 
+    void ShowTorqueLimits(const std::unordered_map<Joint::Name, double>& torques);
+
     // --- Helper Functions (arm.cpp) ---
 
     void SendJointTargets(const std::vector<double>& targets);

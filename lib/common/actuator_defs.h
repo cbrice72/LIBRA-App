@@ -43,6 +43,10 @@ constexpr int kJointCountHebi = 0;
 constexpr int kJointCountEpos = 0;
 #endif
 
+// HEBI X8-16 torque ratings
+constexpr double kHebiContTorque = 16.0;  // Nm
+constexpr double kHebiPeakTorque = 38.0;  // Nm
+
 /**
  * @brief Actuator implementations.
  *

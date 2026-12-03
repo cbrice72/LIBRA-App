@@ -1059,6 +1059,88 @@ void MainWindow::UpdateMotionStatus() {
 }
 #endif
 
+/**
+ * @brief Colors torque labels of HEBI-driven joints by their actuator ratings
+ *        (orange > continuous, red > peak). Also marks the central joint's
+ *        labels with a dot to denote reactive CW limits (orange > soft, red >
+ *        hard).
+ *
+ * @param torques Joint torques from actuator feedback (Nm)
+ *
+ * @note On LIBRA-I, roll and pitch share MA and MB, so both take the color of
+ *       the more loaded actuator:
+ *         max(|τ_MA|, |τ_MB|) = (|τ_roll| + |τ_pitch|) / 2
+ */
+void MainWindow::ShowTorqueLimits(
+    const std::unordered_map<Joint::Name, double>& torques) {
+    // Lambda for limit-based coloring (none below both)
+    const auto limit_color = [](const double& val, const double& soft,
+                                const double& hard) -> const char* {
+        if (val > hard) {
+            return Color::kRed;
+        }
+        return (val > soft) ? Color::kOrange : nullptr;
+    };
+
+    // Central joint
+#if LIBRA_VERSION == 1
+    // - Differential joint w/ roll and pitch
+    const auto roll = torques.find(Joint::Name::kRoll);
+    const auto pitch = torques.find(Joint::Name::kPitch);
+    if (roll == torques.end() || pitch == torques.end()) {
+        return;
+    }
+
+    const double central_torque = std::hypot(roll->second, pitch->second);
+    const double central_load = (std::abs(roll->second)
+                                 + std::abs(pitch->second))
+                                / 2.0;
+#elif LIBRA_VERSION == 2
+    // - Only pitch
+    const auto pitch = torques.find(Joint::Name::kPitch);
+    if (pitch == torques.end()) {
+        return;  // NOTE: EPOS feedback is ignored here
+    }
+
+    const double central_torque = std::abs(pitch->second);
+    const double central_load = central_torque;
+#endif
+    const auto [soft_limit, hard_limit] = hebi_thread_->GetReactiveCwBounds();
+
+    for (const auto& [joint, val] : torques) {
+        QLabel* label = nullptr;
+        try {
+            label = feedback_element_map_.at(joint).at(
+                Actuator::Feedback::kActualTorque);
+        } catch (const std::out_of_range&) {
+            continue;  // already logged by `HandleActuatorFeedback()`
+        }
+
+        // Actuator ratings (central joint by its shared actuator load)
+#if LIBRA_VERSION == 1
+        const bool central = (joint == Joint::Name::kRoll)
+                             || (joint == Joint::Name::kPitch);
+#elif LIBRA_VERSION == 2
+        const bool central = (joint == Joint::Name::kPitch);
+#endif
+        const char* color = limit_color(central ? central_load : std::abs(val),
+                                        Actuator::kHebiContTorque,
+                                        Actuator::kHebiPeakTorque);
+        label->setStyleSheet(color != nullptr ? QString("color: %1;").arg(color)
+                                              : QString());
+
+        // Reactive CW limits
+        const char* dot = central ? limit_color(central_torque, soft_limit,
+                                                hard_limit)
+                                  : nullptr;
+        if (dot != nullptr) {
+            label->setText(
+                QString("<span style=\"color: %1;\">&#9679;</span> ").arg(dot)
+                + label->text());
+        }
+    }
+}
+
 //------------------------------------------------------------------------------
 // !Thread Handlers (Slots)
 //------------------------------------------------------------------------------
@@ -1414,6 +1496,8 @@ void MainWindow::HandleActuatorFeedback(
             ui_->w_diagnostics->UpdateRollTorque(roll->second);
         }
 #endif
+
+        ShowTorqueLimits(feedbacks);
     }
 }
 
