@@ -9,9 +9,11 @@
     <max_limit>1000 1000 3.142 3.142 3.142</max_limit>
   </position>
   <velocity>
+    <!-- 0.109 rad/s ~= 6.2 deg/s -->
     <!-- 0.052 rad/s ~= 3 deg/s -->
-    <min_limit>-0.052 -0.052 -0.052 -0.052 -0.052</min_limit>
-    <max_limit>0.052 0.052 0.052 0.052 0.052</max_limit>
+    <!-- NOTE: Trajectories peak at 0.9x these limits (minimum-jerk), so 0.109 averages ~3 deg/s -->
+    <min_limit>-0.052 -0.052 -0.109 -0.109 -0.052</min_limit>
+    <max_limit>0.052 0.052 0.109 0.109 0.052</max_limit>
   </velocity>
   <effort>
     <!-- For X8-16: Cont. Torque = 16 Nm, Peak Torque = 38 Nm -->
