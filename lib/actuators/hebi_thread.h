@@ -109,6 +109,8 @@ class HebiThread : public AbstractActuatorThread
 
     void SetMotionMode(const Motion::MotionMode& mode);
     void SetReactiveCwBounds(const double& lower, const double& upper);
+    void SetCwBlocked(const bool& blocked);
+    void EnableCwBlockedMotion(const bool& enabled);
 
 #if LIBRA_VERSION == 2
     void EnablePitchRelease(const bool& enabled);
@@ -128,8 +130,10 @@ class HebiThread : public AbstractActuatorThread
 
     // NOTE: See AbstractActuatorThread for generic signals
 
-    void ReportArmTorque(const std::optional<double>& theta);
+    void ReportArmTorque(const std::optional<double>& theta,
+                         const bool& hold_valves);
     void ThermalLimitReached(const QString& actuator);
+    void CwBlockedAboveLimit();
 
     void GainsLoaded(const QString& file_path);
     void SafetyLoaded(const QString& file_path);
@@ -252,9 +256,13 @@ class HebiThread : public AbstractActuatorThread
     // Used by reactive counterweight (see `UpdateTrajectoryRate()`)
     double reactive_cw_lower_bound_{kReactiveCwLowerBound};  // Nm
     double reactive_cw_upper_bound_{kReactiveCwUpperBound};  // Nm
-    bool movement_en_{true};       // false = trajectory paused
-    bool torque_high_{false};      // latched until below the off bound
-    double trajectory_rate_{1.0};  // 0.5 in the lower torque band
+    bool movement_en_{true};   // false = trajectory paused
+    bool torque_high_{false};  // latched until below the off bound
+    double trajectory_rate_{1.0};
+
+    std::atomic<bool> cw_blocked_{false};  // CW command partly/fully blocked
+    std::atomic<bool> cw_blocked_motion_en_{false};  // allowed by operator
+    std::atomic<bool> cw_blocked_reported_{false};   // at current target
 
 #if LIBRA_VERSION == 2
     std::atomic<bool> pitch_released_{false};  // whether actuator spins freely

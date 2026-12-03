@@ -56,6 +56,10 @@ constexpr double kMlPerL = 1000.0;
 constexpr qint64 kInflowTimeoutMs =
     1000;  // ms (stay above FlowArduino's period)
 
+// Each valve activation jolts the hoses and arm, so Reactive Only holds a state
+// for at least this long after it opens
+constexpr qint64 kMinValveOpenMs = 3000;  // ms, arbitrary
+
 //------------------------------------------------------------------------------
 // !Local Helpers
 //------------------------------------------------------------------------------
@@ -170,13 +174,17 @@ void WaterController::ModifyCommand(uint8_t new_bits, const Water::Side& side) {
  * @brief Determines counterweight fill/drain command based on direction of
  *        torque acting upon central joint.
  *
- * @param torque_dir Direction of torque feedback, in radians (range: [-PI, PI])
+ * @param torque_dir Direction of torque feedback, in radians (range: [-PI,
+ *                   PI]); none = stop
+ * @param hold_valves Whether to keep each side in its state for
+ *                    `kMinValveOpenMs` after it opens
  *
  * @note Command bit field "0b1234" -> 1: A_IN | 2: B_IN | 3: A_OUT | 4: B_OUT.
  *
- * @see HebiThread::run
+ * @see HebiThread::run UpdateTorqueFeedback
  */
-void WaterController::MapTorqueToCommand(const double& torque_dir) {
+void WaterController::MapTorqueToCommand(const std::optional<double>& torque_dir,
+                                         const bool& hold_valves) {
     if (!reactive_cw_en_) {
         // Only allow manual control (see ForceCommand)
         return;
@@ -192,26 +200,30 @@ void WaterController::MapTorqueToCommand(const double& torque_dir) {
 
 #if LIBRA_VERSION == 1
     // Set command based on radial direction
-    if (torque_dir > k7_8Pi || -k7_8Pi >= torque_dir) {
+    if (!torque_dir.has_value()) {
+        command = 0;  // stop
+    } else if (*torque_dir > k7_8Pi || -k7_8Pi >= *torque_dir) {
         command = kAIn | kBOut;  // 0b1001
-    } else if (torque_dir > k5_8Pi) {
+    } else if (*torque_dir > k5_8Pi) {
         command = kBOut;  // 0b0001
-    } else if (torque_dir > k3_8Pi) {
+    } else if (*torque_dir > k3_8Pi) {
         command = kAOut | kBOut;  // 0b0011
-    } else if (torque_dir > k1_8Pi) {
+    } else if (*torque_dir > k1_8Pi) {
         command = kAOut;  // 0b0010
-    } else if (torque_dir > -k1_8Pi) {
+    } else if (*torque_dir > -k1_8Pi) {
         command = kBIn | kAOut;  // 0b0110
-    } else if (torque_dir > -k3_8Pi) {
+    } else if (*torque_dir > -k3_8Pi) {
         command = kBIn;  // 0b0100
-    } else if (torque_dir > -k5_8Pi) {
+    } else if (*torque_dir > -k5_8Pi) {
         command = kAIn | kBIn;  // 0b1100
     } else {
         command = kAIn;  // 0b1000
     }
 #elif LIBRA_VERSION == 2
     // Set command regardless of which fluid system side is connected
-    if (torque_dir == 0) {
+    if (!torque_dir.has_value()) {
+        command = 0;  // stop
+    } else if (*torque_dir == 0) {
         command = kAOut | kBOut;  // 0b0011
     } else {
         command = kAIn | kBIn;  // 0b1100
@@ -220,6 +232,10 @@ void WaterController::MapTorqueToCommand(const double& torque_dir) {
 
     // Never drain an estimated-empty CW (pulls air into the outflow) or fill
     // a full one; if the estimate is off, override the volume instead
+    const uint8_t requested = command;
+    std::string blocked_str;  // sides at volume limit, if any
+    uint8_t held_mask = 0;    // bits of sides kept at their current state
+    uint8_t held_bits = 0;    // ... those "current" bits
     for (std::size_t i = 0; i < Water::kSideCount; ++i) {
 #if LIBRA_VERSION == 1
         const uint8_t in = (i == 0) ? kAIn : kBIn;
@@ -228,13 +244,59 @@ void WaterController::MapTorqueToCommand(const double& torque_dir) {
         const uint8_t in = kAIn | kBIn;  // one CW, both sides' bits
         const uint8_t out = kAOut | kBOut;
 #endif
-        if (tanks_.at(i).volume <= 0.0) {
+        const auto side = Water::SideEnumToString(static_cast<Water::Side>(i));
+        if (tanks_.at(i).volume <= 0.0 && (command & out) != 0) {
             command &= static_cast<uint8_t>(~out);
+            blocked_str += (blocked_str.empty() ? "" : ", ") + side + " empty";
         }
-        if (tanks_.at(i).volume >= Water::kSideCapacity) {
+        if (tanks_.at(i).volume >= Water::kSideCapacity && (command & in) != 0) {
             command &= static_cast<uint8_t>(~in);
+            blocked_str += (blocked_str.empty() ? "" : ", ") + side + " full";
+        }
+
+        // Continue commanding a side that opened recently, unless at a volume limit
+        auto& tank = tanks_.at(i);
+        const auto old_bits = static_cast<uint8_t>(
+            static_cast<uint8_t>(water_cmd_[0]) & (in | out));
+        const auto limit_bits = static_cast<uint8_t>(
+            (tank.volume <= 0.0 ? out : 0)
+            | (tank.volume >= Water::kSideCapacity ? in : 0));
+        if ((command & (in | out)) == old_bits) {
+            continue;
+        }
+
+        if (hold_valves && old_bits != 0 && tank.open_clock.isValid()
+            && tank.open_clock.elapsed() < kMinValveOpenMs
+            && (old_bits & limit_bits) == 0) {
+            // Continue holding
+            held_mask |= in | out;
+            held_bits |= old_bits;
+        } else if ((command & (in | out)) != 0) {
+            // Side opens: start hold time
+            tank.open_clock.restart();
+        } else {
+            // Side closes: nothing to hold
+            tank.open_clock.invalidate();
         }
     }
+
+    // Say once per change which sides can't act
+    const auto blocked_bits = static_cast<uint8_t>(requested & ~command);
+    if (blocked_bits != 0 && blocked_bits != blocked_bits_) {
+        logger_->Warn("Volume estimate blocks reactive CW (" + blocked_str
+                      + ")");
+    }
+    blocked_bits_ = blocked_bits;
+
+    // With any part blocked, HebiThread keeps the arm moving slowly while the
+    // rest of the command is still sent
+    const bool cw_blocked = (blocked_bits != 0);
+    if (cw_blocked != cw_blocked_) {
+        cw_blocked_ = cw_blocked;
+        emit ReportCwBlocked(cw_blocked);
+    }
+
+    command = static_cast<uint8_t>((command & ~held_mask) | held_bits);
     if (command == 0) {
         ClearCommand();
         return;
@@ -249,6 +311,18 @@ void WaterController::MapTorqueToCommand(const double& torque_dir) {
 
     logger_->Debug("Set command to " + BytesToStr(water_cmd_)
                    + " (A_IN | B_IN | A_OUT | B_OUT)");
+}
+
+/**
+ * @brief Clears the volume-limited block state and reports that the CW can act
+ *        again, if it was blocked.
+ */
+void WaterController::ResetBlocked() {
+    blocked_bits_ = 0;
+    if (cw_blocked_) {
+        cw_blocked_ = false;
+        emit ReportCwBlocked(false);
+    }
 }
 
 /**
@@ -410,6 +484,7 @@ void WaterController::EnableReactiveCw(const bool& enabled) {
     }
 
     ClearCommand();  // reset the previous command when switching modes
+    ResetBlocked();
     reactive_cw_en_ = enabled;
 
     logger_->Debug(std::string("Torque-based fill/drain ")
@@ -421,17 +496,26 @@ void WaterController::EnableReactiveCw(const bool& enabled) {
  *        If no value is provided, the current command is cleared.
  *
  * @param torque_dir Direction of torque feedback, in radians (range: [-PI, PI])
+ * @param hold_valves Whether to keep each side in its state for
+ *                    `kMinValveOpenMs` after it opens
+ *
+ * @note Only "Reactive Only" sets `hold_valves`, via
+ *       `HebiThread::UpdateTrajectoryRate`. LIBRA-II's motion controller never
+ *       does, since it already models valve timing.
+ *
+ * @see MapTorqueToCommand
  */
 void WaterController::UpdateTorqueFeedback(
-    const std::optional<double>& torque_dir) {
+    const std::optional<double>& torque_dir, const bool& hold_valves) {
     if (!reactive_cw_en_) {
         return;  // don't interfere with manual control
     }
 
-    if (torque_dir.has_value()) {
-        MapTorqueToCommand(torque_dir.value());
+    if (torque_dir.has_value() || hold_valves) {
+        MapTorqueToCommand(torque_dir, hold_valves);
     } else {
         ClearCommand();
+        ResetBlocked();  // torque dropped; warn again if blocked anew
     }
 }
 

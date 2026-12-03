@@ -111,6 +111,10 @@ void MainWindow::SendJointTargets(const std::vector<double>& targets) {
 
     logger_->Info(command_ss.str());
 
+    // If moving past torque limits, each new target needs the operator's OK
+    hebi_thread_->EnableCwBlockedMotion(
+        !ui_->a_reactive_cw_confirm_blocked->isChecked());
+
     // Send command(s)
 #if LIBRA_VERSION == 1
     hebi_thread_->SetTarget(actuator_targets);

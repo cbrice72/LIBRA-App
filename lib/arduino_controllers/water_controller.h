@@ -41,7 +41,8 @@ class WaterController : public GenericSerialDevice {
     // --- Arduino Commands ---
 
     void EnableReactiveCw(const bool& enabled);
-    void UpdateTorqueFeedback(const std::optional<double>& torque_dir);
+    void UpdateTorqueFeedback(const std::optional<double>& torque_dir,
+                              const bool& hold_valves);
 
     void ForceCommand(const Water::Side& side, const Water::State& state);
 
@@ -58,6 +59,7 @@ class WaterController : public GenericSerialDevice {
                       const double& flow);
 
     void TankLimitReached(const Water::Side& side, const bool& full);
+    void ReportCwBlocked(const bool& blocked);
 
   protected:
     void OnUpdate() override;
@@ -73,6 +75,7 @@ class WaterController : public GenericSerialDevice {
         bool unreported{true};                       // force next report
         double fill_rate{Water::kFillRate};          // (L/s)
         double drain_rate{Water::kDrainRate};        // (L/s)
+        QElapsedTimer open_clock;                    // since valve last opened
     };
 
     // --- Helper Functions ---
@@ -80,7 +83,9 @@ class WaterController : public GenericSerialDevice {
     void ClearCommand(const Water::Side& side = Water::Side::kAll);
     void ModifyCommand(uint8_t new_bits,
                        const Water::Side& side = Water::Side::kAll);
-    void MapTorqueToCommand(const double& torque_dir);
+    void MapTorqueToCommand(const std::optional<double>& torque_dir,
+                            const bool& hold_valves);
+    void ResetBlocked();
     [[nodiscard]] bool InflowStalled();
 
     void SendStatus(const Water::Side& side);
@@ -90,7 +95,9 @@ class WaterController : public GenericSerialDevice {
     // --- Data Members ---
 
     bool reactive_cw_en_{false};
-    QByteArray water_cmd_;  // only 4 bits used
+    uint8_t blocked_bits_{0};  // command bits ignored by volume limits
+    bool cw_blocked_{false};   // whether volume limits are in effect
+    QByteArray water_cmd_;     // only 4 bits used
 
     bool flow_measured_{false};   // FlowArduino reporting (not error)
     QElapsedTimer inflow_clock_;  // since fill command without inflow

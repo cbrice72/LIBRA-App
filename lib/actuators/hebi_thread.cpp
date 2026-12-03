@@ -382,7 +382,7 @@ bool HebiThread::ExecuteMovement(std::chrono::duration<double> dt,
         SetControlOff(true);
         latest_cmd_pos_.setConstant(kNone);
         latest_cmd_vel_.setZero();
-        emit ReportArmTorque(std::nullopt);
+        emit ReportArmTorque(std::nullopt, false);
         ReportMovement(false);
         return true;
     }
@@ -470,6 +470,10 @@ bool HebiThread::ExecuteMovement(std::chrono::duration<double> dt,
  * @note LIBRA-II only uses this outside motion controller modes, since the
  *       motion controller has its own reactive counterweight.
  *
+ * @note Only this Reactive Only path asks WaterController to hold valves (see
+ *       `WaterController::UpdateTorqueFeedback`); every other `ReportArmTorque`
+ *       acts at once.
+ *
  * @note Only used in `ExecuteMovement()`; separate function for readability.
  */
 double HebiThread::UpdateTrajectoryRate() {
@@ -515,9 +519,19 @@ double HebiThread::UpdateTrajectoryRate() {
     torque_high_ = (arm_torque_r >= off_bound);
 
     if (arm_torque_r > reactive_cw_upper_bound_) {
-        // If arm torque is too high, disable movement before reporting the
-        // torque direction to WaterController for CW balancing
-        if (movement_en_) {
+        // If arm torque is too high, disable movement (unless CW is blocked)
+        // before reporting the torque direction to WaterController
+        if (cw_blocked_ && cw_blocked_motion_en_) {
+            // Unable to adjust CW further; move slowly
+            emit ReportArmTorque(arm_torque_theta, true);
+            trajectory_rate_ = kReactiveCwSlowRate;
+            if (!movement_en_) {
+                movement_en_ = true;
+
+                logger_->Info("Movement re-enabled at slow rate (CW blocked "
+                              "by volume estimate)");
+            }
+        } else if (movement_en_) {
             movement_en_ = false;
 
             logger_->Info("Movement disabled due to high torque ("
@@ -525,20 +539,25 @@ double HebiThread::UpdateTrajectoryRate() {
                           + Motion::FormatNum(reactive_cw_upper_bound_)
                           + " Nm)");
         } else {  // movement is disabled
-            emit ReportArmTorque(arm_torque_theta);
+            emit ReportArmTorque(arm_torque_theta, true);
+
+            // Operator decides whether to enter the "danger zone"
+            if (cw_blocked_ && !cw_blocked_reported_.exchange(true)) {
+                emit CwBlockedAboveLimit();
+            }
         }
 
     } else if (arm_torque_r >= off_bound) {
         // While significant arm torque remains, keep reporting its direction
         // to WaterController
-        emit ReportArmTorque(arm_torque_theta);
+        emit ReportArmTorque(arm_torque_theta, true);
         trajectory_rate_ =
             kReactiveCwSlowRate;  // avoids sudden stop if upper bound is hit
 
     } else {
         // Once arm torque reaches an acceptable level, disable fluid system
-        // balancing and re-enable movement
-        emit ReportArmTorque(std::nullopt);
+        // balancing (after any valve hold) and re-enable movement
+        emit ReportArmTorque(std::nullopt, true);
         trajectory_rate_ = 1.0;  // full speed
         if (!movement_en_) {
             movement_en_ = true;
@@ -761,8 +780,10 @@ std::optional<Motion::MotionCommand> HebiThread::RunMotionController(
     mc_diagnostics_ = cmd.diagnostics;
 
     // Pass CW command to WaterController
+    // NOTE: Never holds valves; the motion controller models valve timing
+    //       itself (see `WaterController::UpdateTorqueFeedback`)
     if (cmd.cw_command) {
-        emit ReportArmTorque(CwCommandToReport(*cmd.cw_command));
+        emit ReportArmTorque(CwCommandToReport(*cmd.cw_command), false);
     }
 
     // Deal with stop request, if any
@@ -1519,7 +1540,7 @@ void HebiThread::Disconnect() {
     }
 
     // Send signals to the rest of the system
-    emit ReportArmTorque(std::nullopt);  // idle CW just in case
+    emit ReportArmTorque(std::nullopt, false);  // idle CW just in case
 #if LIBRA_VERSION == 2
     ReportCalibrationStatus();
     emit PitchReleaseChanged(false);
@@ -1801,6 +1822,33 @@ void HebiThread::SetReactiveCwBounds(const double& lower_bound,
 
     reactive_cw_lower_bound_ = lower_bound;
     reactive_cw_upper_bound_ = upper_bound;
+}
+
+/**
+ * @brief Sets whether volume limits block the reactive CW command. While
+ *        blocked (and if the operator allowed it), torque above the hard limit
+ *        slows the trajectory instead of pausing it.
+ *
+ * @param blocked Whether volume limits removed any part of the CW command
+ *
+ * @see WaterController::MapTorqueToCommand EnableCwBlockedMotion
+ */
+void HebiThread::SetCwBlocked(const bool& blocked) {
+    cw_blocked_ = blocked;
+}
+
+/**
+ * @brief Sets whether the current target may move slowly above the hard limit
+ *        while the CW is blocked. Otherwise, the arm pauses there and
+ *        `CwBlockedAboveLimit` asks the operator (once per call).
+ *
+ * @param enabled Whether the operator allowed it for the current target
+ *
+ * @see SetCwBlocked
+ */
+void HebiThread::EnableCwBlockedMotion(const bool& enabled) {
+    cw_blocked_motion_en_ = enabled;
+    cw_blocked_reported_ = false;
 }
 
 #if LIBRA_VERSION == 2

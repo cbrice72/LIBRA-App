@@ -756,6 +756,8 @@ void MainWindow::InitializeThreads() {
             this, &MainWindow::HandleMovementStateChanged);
     connect(hebi_thread_, &HebiThread::ThermalLimitReached,  // overheating
             this, &MainWindow::HandleThermalLimit);
+    connect(hebi_thread_, &HebiThread::CwBlockedAboveLimit,  // ask operator
+            this, &MainWindow::HandleCwBlocked);
     connect(hebi_thread_, &HebiThread::HebiLogChanged,  // run metadata
             this, &MainWindow::HandleHebiLogChanged);
     connect(hebi_thread_, &HebiThread::GainsLoaded,  // "
@@ -789,6 +791,8 @@ void MainWindow::InitializeThreads() {
     // ArduinoManager slots
     connect(hebi_thread_, &HebiThread::ReportArmTorque,  // update water command
             water_controller_, &WaterController::UpdateTorqueFeedback);
+    connect(water_controller_, &WaterController::ReportCwBlocked,  // slow arm
+            hebi_thread_, &HebiThread::SetCwBlocked);
 #if LIBRA_VERSION == 1
     connect(hebi_thread_, &HebiThread::InformPitch,  // update manip correction
             manip_controller_, &ManipController::UpdatePitchFeedback);
@@ -996,6 +1000,7 @@ void MainWindow::UpdateModeControls() {
     ui_->cb_gains->setEnabled(hebi_connected && !mode_locked);
     ui_->a_reactive_cw_bounds->setEnabled(both_connected);
     ui_->a_reactive_cw_ignore_water_level->setEnabled(both_connected);
+    ui_->a_reactive_cw_confirm_blocked->setEnabled(both_connected);
 
 #if LIBRA_VERSION == 2
     UpdateMotionControls();
@@ -1519,6 +1524,50 @@ void MainWindow::HandleThermalLimit(const QString& actuator) {
     HandleCriticalError("HEBI - " + actuator
                         + " is overheating and its output is limited." + aborted
                         + " Let it cool before continuing.");
+}
+
+/**
+ * @brief Asks the operator whether the arm may move slowly above the hard
+ *        torque limit while volume limits block all or part of the CW
+ *        command, since the counterweight may not be able to lower the torque
+ * (e.g., needs to drain when it's already empty).
+ *
+ * @see HebiThread::EnableCwBlockedMotion
+ */
+void MainWindow::HandleCwBlocked() {
+    if (!ui_->a_reactive_cw_confirm_blocked->isChecked()) {
+        hebi_thread_->EnableCwBlockedMotion(true);  // unchecked mid-move
+        return;
+    }
+
+    QMessageBox box(QMessageBox::Warning, "Reactive CW",
+                    "A CW reached its volume limit; torque cannot be reduced "
+                    "further.\nContinue at half speed?",
+                    QMessageBox::Cancel, this);
+    const auto* ok = box.addButton("Continue", QMessageBox::AcceptRole);
+    const auto* ok_always = box.addButton("Continue (don't ask again)",
+                                          QMessageBox::AcceptRole);
+    box.setDefaultButton(QMessageBox::Cancel);
+    box.exec();
+
+    if (box.clickedButton() == ok_always) {
+        ui_->a_reactive_cw_confirm_blocked->setChecked(false);
+    }
+    if (box.clickedButton() == ok || box.clickedButton() == ok_always) {
+        logger_->Info("Moving above hard torque limit (CW blocked)");
+        hebi_thread_->EnableCwBlockedMotion(true);
+        return;
+    }
+
+    if (trajectory_playing_) {
+        logger_->Info("Trajectory paused at step "
+                      + GetTrajectoryStepText().toStdString());
+        SetTrajectoryPlaying(false);
+    }
+    logger_->Info("Move cancelled (CW blocked); returning to previous target");
+
+    SendJointTargets(previous_target_);
+    hebi_thread_->EnableCwBlockedMotion(true);
 }
 
 /**

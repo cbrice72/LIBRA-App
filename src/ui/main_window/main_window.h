@@ -104,6 +104,7 @@ class MainWindow : public QMainWindow {
                                  const Actuator::Type& type);
     void HandleMovementStateChanged();
     void HandleThermalLimit(const QString& actuator);
+    void HandleCwBlocked();
     void HandleHebiLogChanged(const QString& file_path);
 
 #if LIBRA_VERSION == 2

@@ -3796,6 +3796,7 @@
      </property>
      <addaction name="a_reactive_cw_bounds"/>
      <addaction name="a_reactive_cw_ignore_water_level"/>
+     <addaction name="a_reactive_cw_confirm_blocked"/>
     </widget>
     <addaction name="m_reactive_cw"/>
     <addaction name="a_motion_handoff_band"/>
@@ -4196,6 +4197,20 @@
    </property>
    <property name="text">
     <string>Ignore water level</string>
+   </property>
+  </action>
+  <action name="a_reactive_cw_confirm_blocked">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
+   <property name="checked">
+    <bool>true</bool>
+   </property>
+   <property name="text">
+    <string>Confirm when CW is blocked</string>
+   </property>
+   <property name="statusTip">
+    <string>Ask before moving above the hard torque limit while volume limits block the CW</string>
    </property>
   </action>
   <action name="a_motion_handoff_band">
