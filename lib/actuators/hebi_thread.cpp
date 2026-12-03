@@ -628,8 +628,7 @@ void HebiThread::StartTrajectory(const Eigen::VectorXd& start_pos,
         trajectory_ = std::move(trajectory);
     }
 
-    logger_->Debug("Set trajectory target(s) to " + trajectory_ss.str()
-                   + " rad");
+    logger_->Debug("Set move target(s) to " + trajectory_ss.str() + " rad");
 }
 
 /**
@@ -706,7 +705,7 @@ bool HebiThread::FollowTrajectory(const double& dt_s, Eigen::VectorXd& cmd_pos,
     latest_cmd_vel_.setZero();
     trajectory_.reset();
 
-    logger_->Info("Trajectory complete");
+    logger_->Info("Move complete");
     return false;
 }
 
@@ -791,7 +790,7 @@ std::optional<Motion::MotionCommand> HebiThread::RunMotionController(
         const std::scoped_lock lock(trajectory_mutex_);
         trajectory_.reset();
         t_trajectory_s_ = 0.0;
-        logger_->Info("Trajectory stopped by motion controller");
+        logger_->Info("Move stopped by motion controller");
     }
 
     // Deal with move request
@@ -1644,6 +1643,7 @@ void HebiThread::Stop() {
     if (GetGroup() == nullptr) {
         return;  // do nothing
     }
+    const bool was_moving = IsMoving();
 
     // End trajectory following; the arm holds its last commanded pose
     move_requested_ = false;
@@ -1658,7 +1658,9 @@ void HebiThread::Stop() {
     motion_controller_->Stop();
 #endif
 
-    logger_->Info("Trajectory stopped");
+    if (was_moving) {
+        logger_->Info("Move stopped");
+    }
 }
 
 /**
