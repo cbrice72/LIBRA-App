@@ -89,6 +89,8 @@ void MainWindow::UpdateTrajectoryControls() {
             QString("QPushButton:enabled {color: %1;}").arg(Color::kGreen));
     }
 
+    ui_->pb_trajectory_reset->setEnabled(trajectory_step_.has_value()
+                                         && !trajectory_playing_);
     ui_->pb_trajectory_clear->setEnabled(!trajectory_.empty()
                                          && !trajectory_playing_);
     ui_->a_trajectory_load->setEnabled(!trajectory_playing_);
@@ -518,15 +520,40 @@ void MainWindow::on_pb_trajectory_clear_clicked() {
 }
 
 /**
+ * @brief Returns the trajectory to its first step and ends the active run, if
+ *        any.
+ *
+ * @note Also called by ARM "STOP", which always resets.
+ */
+void MainWindow::on_pb_trajectory_reset_clicked() {
+    logger_->Info("Trajectory reset at step "
+                  + GetTrajectoryStepText().toStdString());
+    EndTrajectoryRun("reset");
+    trajectory_step_.reset();
+
+    UpdateTrajectoryControls();
+}
+
+/**
  * @brief Plays or pauses the trajectory, based on its current state.
  *
- * @note Pausing stops the arm like STOP, keeping the current step; playing
- *       again re-sends that step without asking (starting from the beginning
- *       always asks to confirm the first move).
+ * @note Pausing stops the arm and ETA like ARM's "STOP", but keeps the current
+ *       step; playing again re-sends that step without asking (starting from
+ *       the beginning always asks to confirm the first move).
  */
 void MainWindow::on_pb_trajectory_play_clicked() {
     if (trajectory_playing_) {
-        ui_->pb_arm_stop->click();  // also pauses playback
+        // Same as ARM "STOP" (see `InitializeThreads()`) but without the reset
+        hebi_thread_->Stop();
+#if LIBRA_VERSION == 2
+        epos_thread_->Stop();
+        if (eta_vel_ != 0.0) {
+            SetEtaVel(0.0);
+        }
+#endif
+        logger_->Info("Trajectory paused at step "
+                      + GetTrajectoryStepText().toStdString());
+        SetTrajectoryPlaying(false);
         return;
     }
 

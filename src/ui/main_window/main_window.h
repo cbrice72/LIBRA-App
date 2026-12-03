@@ -212,6 +212,7 @@ class MainWindow : public QMainWindow {
 
     void on_pb_trajectory_add_clicked();
     void on_pb_trajectory_clear_clicked();
+    void on_pb_trajectory_reset_clicked();
     void on_pb_trajectory_play_clicked();
 
     // Water (water.cpp)

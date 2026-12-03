@@ -2622,43 +2622,97 @@
                 </widget>
                </item>
                <item row="1" column="0">
-                <widget class="QPushButton" name="pb_trajectory_play">
-                 <property name="enabled">
-                  <bool>false</bool>
-                 </property>
-                 <property name="sizePolicy">
-                  <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
-                   <horstretch>0</horstretch>
-                   <verstretch>0</verstretch>
-                  </sizepolicy>
-                 </property>
-                 <property name="minimumSize">
-                  <size>
-                   <width>90</width>
-                   <height>30</height>
-                  </size>
-                 </property>
-                 <property name="maximumSize">
-                  <size>
-                   <width>90</width>
-                   <height>30</height>
-                  </size>
-                 </property>
-                 <property name="font">
-                  <font>
-                   <bold>true</bold>
-                  </font>
-                 </property>
-                 <property name="statusTip">
-                  <string>Play or pause the current trajectory</string>
-                 </property>
-                 <property name="text">
-                  <string> PLAY</string>
-                 </property>
-                 <property name="icon">
-                  <iconset theme="QIcon::ThemeIcon::MediaPlaybackStart"/>
-                 </property>
-                </widget>
+                <layout class="QHBoxLayout" name="hl_trajectory_play">
+                 <item>
+                  <widget class="QPushButton" name="pb_trajectory_play">
+                   <property name="enabled">
+                    <bool>false</bool>
+                   </property>
+                   <property name="sizePolicy">
+                    <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
+                     <horstretch>0</horstretch>
+                     <verstretch>0</verstretch>
+                    </sizepolicy>
+                   </property>
+                   <property name="minimumSize">
+                    <size>
+                     <width>90</width>
+                     <height>30</height>
+                    </size>
+                   </property>
+                   <property name="maximumSize">
+                    <size>
+                     <width>90</width>
+                     <height>30</height>
+                    </size>
+                   </property>
+                   <property name="font">
+                    <font>
+                     <bold>true</bold>
+                    </font>
+                   </property>
+                   <property name="statusTip">
+                    <string>Play or pause the current trajectory</string>
+                   </property>
+                   <property name="text">
+                    <string> PLAY</string>
+                   </property>
+                   <property name="icon">
+                    <iconset theme="QIcon::ThemeIcon::MediaPlaybackStart"/>
+                   </property>
+                  </widget>
+                 </item>
+                 <item>
+                  <spacer name="h_spacer_trajectory_play">
+                   <property name="orientation">
+                    <enum>Qt::Orientation::Horizontal</enum>
+                   </property>
+                   <property name="sizeType">
+                    <enum>QSizePolicy::Policy::Fixed</enum>
+                   </property>
+                   <property name="sizeHint" stdset="0">
+                    <size>
+                     <width>6</width>
+                     <height>20</height>
+                    </size>
+                   </property>
+                  </spacer>
+                 </item>
+                 <item>
+                  <widget class="QPushButton" name="pb_trajectory_reset">
+                   <property name="enabled">
+                    <bool>false</bool>
+                   </property>
+                   <property name="sizePolicy">
+                    <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
+                     <horstretch>0</horstretch>
+                     <verstretch>0</verstretch>
+                    </sizepolicy>
+                   </property>
+                   <property name="minimumSize">
+                    <size>
+                     <width>90</width>
+                     <height>30</height>
+                    </size>
+                   </property>
+                   <property name="maximumSize">
+                    <size>
+                     <width>90</width>
+                     <height>30</height>
+                    </size>
+                   </property>
+                   <property name="statusTip">
+                    <string>Return the trajectory to its first step</string>
+                   </property>
+                   <property name="text">
+                    <string> RESET</string>
+                   </property>
+                   <property name="icon">
+                    <iconset theme="QIcon::ThemeIcon::MediaSkipBackward"/>
+                   </property>
+                  </widget>
+                 </item>
+                </layout>
                </item>
                <item row="1" column="1">
                 <widget class="QPushButton" name="pb_trajectory_reverse">
@@ -4406,6 +4460,7 @@
   <tabstop>pb_arm_stop</tabstop>
   <tabstop>pb_arm_return</tabstop>
   <tabstop>pb_trajectory_play</tabstop>
+  <tabstop>pb_trajectory_reset</tabstop>
   <tabstop>pb_trajectory_reverse</tabstop>
   <tabstop>pb_trajectory_add</tabstop>
   <tabstop>pb_trajectory_clear</tabstop>

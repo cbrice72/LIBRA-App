@@ -271,7 +271,8 @@ void MainWindow::on_pb_arm_start_clicked() {
 }
 
 /**
- * @brief Pauses trajectory playback and stops the ETA estimate, if active.
+ * @brief Stops the ETA estimate, if active, and resets the trajectory to its
+ *        first step.
  *
  * @note The actuators themselves are stopped via signals (see
  *       `InitializeThreads()`).
@@ -284,13 +285,11 @@ void MainWindow::on_pb_arm_stop_clicked() {
     }
 #endif
 
-    if (!trajectory_playing_) {
-        return;
+    // A started trajectory ends here; next PLAY starts over
+    if (trajectory_step_.has_value()) {
+        SetTrajectoryPlaying(false);
+        on_pb_trajectory_reset_clicked();
     }
-
-    logger_->Info("Trajectory paused at step "
-                  + GetTrajectoryStepText().toStdString());
-    SetTrajectoryPlaying(false);
 }
 
 /**
