@@ -156,9 +156,6 @@ color_echo INFO "Configuring LIBRA App..."
 
 (cd "$PROJECT_ROOT" && cmake --preset "$PRESET")
 
-# Point editors (see .vscode/) at the most recently built configuration
-ln -sfn "$BUILD_DIR/compile_commands.json" "$PROJECT_ROOT/build/compile_commands.json"
-
 color_echo INFO "Configuring LIBRA App... SUCCESS"
 #-------------------------
 color_echo INFO "Building LIBRA App..."
