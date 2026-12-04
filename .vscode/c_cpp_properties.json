@@ -1,30 +1,28 @@
 {
     "configurations": [
         {
-            "name": "Linux",
-            "compileCommands": [
-                "${workspaceFolder}/build/compile_commands.json"
-            ],
-            "compilerPath": "/usr/bin/gcc",
-            "intelliSenseMode": "linux-gcc-x64",
-            "includePath": [
-                "${workspaceFolder}/**",
-                "/usr/include/c++/11",
-                "/usr/include/x86_64-linux-gnu/c++/11",
-                "/usr/include/c++/11/backward",
-                "/usr/lib/gcc/x86_64-linux-gnu/11/include",
-                "/usr/local/include",
-                "/usr/include",
-                "~/Qt/6.9.0/gcc_64/include",
-                "${workspaceFolder}/build/**/include/**",
-                "${workspaceFolder}/build/**/rosidl_generator_cpp/**/msg"
-            ],
-            "defines": [
-                "_DEBUG",
-                "UNICODE",
-                "_UNICODE"
-            ],
-            "windowsSdkVersion": "10.0.22621.0"
+            "name": "LIBRA-I (ROS2)",
+            "compileCommands": ["${workspaceFolder}/build/libra-1-ros/compile_commands.json"],
+            "compilerPath": "/usr/bin/g++",
+            "intelliSenseMode": "linux-gcc-x64"
+        },
+        {
+            "name": "LIBRA-II (ROS2)",
+            "compileCommands": ["${workspaceFolder}/build/libra-2-ros/compile_commands.json"],
+            "compilerPath": "/usr/bin/g++",
+            "intelliSenseMode": "linux-gcc-x64"
+        },
+        {
+            "name": "LIBRA-I (standalone)",
+            "compileCommands": ["${workspaceFolder}/build/libra-1-standalone/compile_commands.json"],
+            "compilerPath": "/usr/bin/g++",
+            "intelliSenseMode": "linux-gcc-x64"
+        },
+        {
+            "name": "LIBRA-II (standalone)",
+            "compileCommands": ["${workspaceFolder}/build/libra-2-standalone/compile_commands.json"],
+            "compilerPath": "/usr/bin/g++",
+            "intelliSenseMode": "linux-gcc-x64"
         }
     ],
     "version": 4
