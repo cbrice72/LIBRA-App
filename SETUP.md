@@ -7,7 +7,6 @@ This document lists the necessary steps and other recommendations for setting up
 If you wish to set up a virtual Linux container on **Windows**, follow the instructions in [docs/WINDOWS_SETUP.md](./docs/WINDOWS_SETUP.md) before continuing.
 
 - [Network](#network)
-    - [*Proxy Setup*](#proxy-setup)
     - [*HEBI Actuators*](#hebi-actuators)
 - [Required Software](#required-software)
     - [*System Packages*](#system-packages)
@@ -24,24 +23,6 @@ If you wish to set up a virtual Linux container on **Windows**, follow the instr
     - [*EPOS controllers not appearing in device list*](#epos-controllers-not-appearing-in-device-list)
 
 ## Network
-
-### *Proxy Setup*
-
-If you are not behind a proxy (or you don't know what it is), skip ahead to [*Required Software*](#required-software).
-
-Open `/etc/apt/apt.conf` (requires sudo) and add the following line with your proxy details. Note that the address *must* include the leading "http://" (e.g., `http://proxy.noc.titech.ac.jp:3128`).
-
-```txt
-Acquire::http::Proxy "<address>:<port>";
-```
-
-#### **Configuring the Git Proxy**
-
-If you already have [Git](https://git-scm.com/) installed, go ahead and configure its proxy now. If not, remember to do so after the `sudo apt install` step in the next section. Note that the address *must* include the leading "http://".
-
-```bash
-git config --global http.proxy <address>:<port>
-```
 
 ### *HEBI Actuators*
 
@@ -145,8 +126,6 @@ First, apply for a [Qt educational license](https://www.qt.io/qt-educational-lic
     ./qt-unified-linux-x64-<ver>-online.run
     ```
 
-> ***NOTE:*** If you're behind a proxy, open the settings menu (bottom left) and select "Manual proxy configuration". Enter your proxy settings **without** the preceding `http://` (e.g., HTTP proxy: `proxy.noc.titech.ac.jp` Port: `3128`).
-
 Log in and follow the installation procedure. The following list of installation steps show non-default configurations that you **must** install.
 
 1. "Installation options"
@@ -229,13 +208,10 @@ You might get this error upon opening Qt Creator for the first time. It can be f
     sudo /opt/Qt/MaintenanceTool
     ```
 
-2. Wait for the "Performing license check" message to give you the "Cancel" prompt, then cancel it.
-3. Open the settings menu and select "Manual proxy configuration". Enter your proxy information, save, then exit the dialog.
-    - Since Qt Maintenance Tool is technically a different app, the proxy settings you entered in Qt Installer may not be set correctly.
-4. Click "Retry", then login once the initial check finishes.
-5. Select "Update components", then click "Next".
+2. Wait for the "Performing license check" message to fail, then log in.
+3. Select "Update components", then click "Next".
     - Once the operation finishes, you may get a message saying that there are no further updates required. This is fine &ndash; your license info was still updated.
-6. Close Qt Maintenance Tool.
+4. Close Qt Maintenance Tool.
 
 You should now be able to use Qt Creator.
 

@@ -207,12 +207,5 @@ See: [https://doi.org/10.1038/nmeth.1618](https://doi.org/10.1038/nmeth.1618)
     sudo apt install git
     ```
 
-    - If you're behind a proxy, you must also add your proxy settings to Git. In a terminal, input the following command (note: the `address` should be entered **with** the `http://` prefix).
-
-        ```bash
-        # (e.g., http://proxy.noc.titech.ac.jp:3128 for Gen Endo Lab)
-        git config --global http.proxy <address>:<port>
-        ```
-
 2. In VS Code, open the command palette (`Ctrl + Shift + P`) and select "Git: Clone".
 3. Enter `https://github.com/christian-brice/LIBRA-App.git` and select a directory to clone the project to.
