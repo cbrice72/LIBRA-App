@@ -53,6 +53,7 @@ constexpr double kMsPerS = 1000.0;
 constexpr int32_t kTimeout = 3000;          // ms
 constexpr double kDefaultVelLimit = 0.052;  // until safety loads (rad/s)
 constexpr double kVelLimitFraction = 0.9;   // be safe; never exceet vel limits
+constexpr double kRampTimeS = 2.0;          // accel/decel duration (s)
 constexpr double kNone = std::numeric_limits<double>::quiet_NaN();  // no command
 
 // Safety
@@ -577,46 +578,60 @@ double HebiThread::UpdateTrajectoryRate() {
  * @param start_pos Start pose (rad)
  * @param target_pos End pose (rad)
  *
+ * @note All joint trajectories start and end together. Moves too short to
+ *       cruise shorten their ramps, keeping the peak acceleration of a full
+ *       kRampTimeS ramp:
+ *         t_ramp = √(t_move·kRampTimeS)
  */
 void HebiThread::StartTrajectory(const Eigen::VectorXd& start_pos,
                                  const Eigen::VectorXd& target_pos) {
+    constexpr int kNumWaypoints = 4;  // ramp up/down, cruise start/end
+
     // Make position, velocity, and acceleration commands for start & end points
-    Eigen::MatrixXd pos(n_actuators_, 2);
-    Eigen::MatrixXd vel = Eigen::MatrixXd::Zero(n_actuators_, 2);    // default
-    Eigen::MatrixXd accel = Eigen::MatrixXd::Zero(n_actuators_, 2);  // default
+    Eigen::MatrixXd pos(n_actuators_, kNumWaypoints);
+    Eigen::MatrixXd vel = Eigen::MatrixXd::Zero(n_actuators_,
+                                                kNumWaypoints);  // default
+    Eigen::MatrixXd accel = Eigen::MatrixXd::Zero(n_actuators_,
+                                                  kNumWaypoints);  // default
 
     std::stringstream trajectory_ss;  // for debug only
 
     // Populate positions (assumed to be in "actuator space")
     pos.col(0) = start_pos;
-    pos.col(1) = target_pos;
+    pos.col(kNumWaypoints - 1) = target_pos;
 
     if (debug_mode_) {
         trajectory_ss << std::fixed << std::setprecision(2)
-                      << pos.col(1).format(matrix_print_format_);
+                      << target_pos.format(matrix_print_format_);
     }
 
-    // Calculate trajectory start and end times: the actuator needing the most
-    // time at its own peak speed sets the duration, so all arrive together
-    // (NOTE: HEBI trajectories are minimum-jerk (see link below), which peak
-    //        mid-move at 15/8 their average speed)
-    // https://files.hebi.us/docs/matlab/hebi-matlab-2.4/HebiTrajectoryGenerator.setAlgorithm.html
-    constexpr double kPeakToAvgVel = 15.0 / 8.0;
-    Eigen::VectorXd peak_vel;  // rad/s
+    // Calculate trajectory timing: ramp up, cruise, ramp down. The actuator
+    // needing the most time at its peak speed sets the duration
+    Eigen::VectorXd peak_vel = Eigen::VectorXd::Zero(n_actuators_);  // rad/s
     {
         const std::scoped_lock lock(trajectory_mutex_);
         peak_vel = kVelLimitFraction * vel_limits_;
     }
-    const double t_move_s = kPeakToAvgVel
-                            * (pos.col(1) - pos.col(0))
-                                  .cwiseAbs()
-                                  .cwiseQuotient(peak_vel)
-                                  .maxCoeff();
+    const Eigen::VectorXd delta = target_pos - start_pos;  // rad
+    const double t_move_s = delta.cwiseAbs().cwiseQuotient(peak_vel).maxCoeff();
 
-    // A zero-length move would give a zero-duration (invalid) trajectory, so
-    // allow at least one loop period (the shortest the loop can follow)
-    Eigen::VectorXd time(2);
-    time << 0, std::max(t_move_s, loop_period_ms_ / kMsPerS);
+    // Waypoint times must increase, so each segment lasts at least one loop
+    const double t_min_s = loop_period_ms_ / kMsPerS;
+    const double t_ramp_s = std::clamp(std::sqrt(t_move_s * kRampTimeS),
+                                       t_min_s, kRampTimeS);
+    const double t_cruise_s = std::max(t_move_s - t_ramp_s, t_min_s);
+    const Eigen::VectorXd cruise_vel = delta / (t_ramp_s + t_cruise_s);
+    const Eigen::VectorXd ramp_dist = 0.5 * t_ramp_s * cruise_vel;  // average
+
+    pos.col(1) = start_pos + ramp_dist;   // cruise start
+    pos.col(2) = target_pos - ramp_dist;  // cruise end
+    vel.col(1) = cruise_vel;
+    vel.col(2) = cruise_vel;
+
+    Eigen::VectorXd time = Eigen::VectorXd::Zero(kNumWaypoints);  // s
+    time(1) = t_ramp_s;
+    time(2) = t_ramp_s + t_cruise_s;
+    time(3) = (2.0 * t_ramp_s) + t_cruise_s;
 
     // Create trajectory and log start time
     auto trajectory =
