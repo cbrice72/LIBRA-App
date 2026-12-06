@@ -1,5 +1,5 @@
-# E1 revision run: the 24 poses of "SLAM Data Collection 2" (2026-06-08), from and back to the ready pose (0, 0, 0, 0, 170).
-# Gain notes mark where SDC-2 loaded each gain set by hand (gain-switching condition only).
+# The 24 poses from "SLAM Data Collection 2" (2026-06-08),
+# starting and ending at the ready pose (0, 0, 0, 0, 170).
 roll_deg,pitch_deg,j1_deg,j2_deg,j3_deg,hold_s,cw
 # --- 1a. Distal, left (gains_far): poses 1-7 ---
 0.0,0.0,-45.0,90.0,60.0,,auto
@@ -15,7 +15,7 @@ roll_deg,pitch_deg,j1_deg,j2_deg,j3_deg,hold_s,cw
 0.0,0.0,30.0,-120.0,-30.0,,
 0.0,0.0,75.0,-135.0,-30.0,,
 10.0,0.0,100.0,-110.0,-40.0,,
-5.0,0.0,100.0,-155.0,-10.0,,
+5.0,0.0,100.0,-155.0,-5.0,,
 10.0,0.0,130.0,-155.0,30.0,,
 # Transition
 0.0,0.0,30.0,-150.0,120.0,,
