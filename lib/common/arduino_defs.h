@@ -51,8 +51,8 @@ enum class State : uint8_t { kStopped = 0, kFilling, kDraining };
 #if LIBRA_VERSION == 1
 // - 2*(3L + 6L + 10L)
 
-constexpr double kFillRate = 0.129;    // L/s per side, experimentally estimated
-constexpr double kDrainRate = 0.061;   // L/s per side, experimentally estimated
+constexpr double kFillRate = 0.18;     // L/s per side
+constexpr double kDrainRate = 0.10;    // L/s per side
 constexpr double kTotalCapacity = 38;  // L, sum of all bladders
 constexpr std::size_t kSideCount = 2;  // A and B
 #elif LIBRA_VERSION == 2
