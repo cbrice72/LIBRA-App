@@ -77,9 +77,9 @@ constexpr int kNodeID = 1;  // for now, we only support one actuator
 constexpr unsigned short kPosDemandIndex = 0x6062;  // current target position
 constexpr unsigned char kPosDemandSubIndex = 0x00;
 
-constexpr int kEposTrue = 1;       // TRUE
-constexpr int kEposFalse = 0;      // FALSE
-constexpr int32_t kTimeout = 100;  // ms
+constexpr int kEposTrue = 1;         // TRUE
+constexpr int kEposFalse = 0;        // FALSE
+constexpr int32_t kTimeoutMs = 100;  // ms
 constexpr uint kDefaultBaudRate = 1000000;
 
 // - For Profile Position/Velocity Modes
@@ -524,7 +524,7 @@ void EposThread::Connect() {
     }
 
     // Set controller baud rate and timeout
-    if (VCS_SetProtocolStackSettings(handle, baud_rate_, kTimeout, &err_code)
+    if (VCS_SetProtocolStackSettings(handle, baud_rate_, kTimeoutMs, &err_code)
         == 0) {
         emit ErrorThrown(
             "EPOS - Couldn't set baud rate!\n"

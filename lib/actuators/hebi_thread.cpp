@@ -50,7 +50,7 @@ constexpr double kMsPerS = 1000.0;
 
 // HEBI Functions
 
-constexpr int32_t kTimeout = 3000;          // ms
+constexpr int32_t kTimeoutMs = 3000;        // ms
 constexpr double kDefaultVelLimit = 0.052;  // until safety loads (rad/s)
 constexpr double kVelLimitFraction = 0.9;   // be safe; never exceet vel limits
 constexpr double kRampTimeS = 2.0;          // accel/decel duration (s)
@@ -1016,7 +1016,7 @@ void HebiThread::SetControlOff(const bool& off) {
     hebi::GroupCommand cmd(group_->size());
     if (off) {
         hebi::GroupInfo info(group_->size());
-        if (!group_->requestInfo(info, kTimeout)) {
+        if (!group_->requestInfo(info, kTimeoutMs)) {
             emit ErrorThrown(
                 "HEBI - Can't turn control off; no actuator info!");
             return;
@@ -1048,7 +1048,7 @@ void HebiThread::SetControlOff(const bool& off) {
         }
 
         // Send command and save old settings
-        if (!group_->sendCommandWithAcknowledgement(cmd, kTimeout)) {
+        if (!group_->sendCommandWithAcknowledgement(cmd, kTimeoutMs)) {
             emit ErrorThrown("HEBI - Didn't receive acknowledgement from "
                              "control strategy change (Off)!");
             return;
@@ -1064,7 +1064,7 @@ void HebiThread::SetControlOff(const bool& off) {
             cmd_actuator.velocityLimitMax().set(before.vel_limit_max);
         }
 
-        if (!group_->sendCommandWithAcknowledgement(cmd, kTimeout)) {
+        if (!group_->sendCommandWithAcknowledgement(cmd, kTimeoutMs)) {
             emit ErrorThrown("HEBI - Didn't receive acknowledgement from "
                              "control strategy change (restore)!");
             return;  // retried next cycle
@@ -1448,7 +1448,7 @@ void HebiThread::Connect() {
 
     // Filter lookup for relevant actuator(s)
     // NOTE: Don't save to class member `group_` until checks have passed
-    auto group = lookup.getGroupFromNames(families_, names_, kTimeout);
+    auto group = lookup.getGroupFromNames(families_, names_, kTimeoutMs);
     if (group == nullptr) {
         emit ErrorThrown("HEBI - Requested actuator families/names not found!");
         return;
@@ -1470,7 +1470,7 @@ void HebiThread::Connect() {
     }
 
     // Initialize actuator(s) with above parameters
-    if (!group->sendCommandWithAcknowledgement(*command_, kTimeout)) {
+    if (!group->sendCommandWithAcknowledgement(*command_, kTimeoutMs)) {
         emit ErrorThrown("HEBI - Didn't receive acknowledgement from "
                          "actuator initialization!");
         return;
@@ -1696,7 +1696,7 @@ void HebiThread::LoadGains(const QString& file_path) {
         return;
     }
 
-    if (!group->sendCommandWithAcknowledgement(gain_cmd, kTimeout)) {
+    if (!group->sendCommandWithAcknowledgement(gain_cmd, kTimeoutMs)) {
         emit ErrorThrown(
             "HEBI - Didn't receive acknowledgement from gains update!");
         return;
@@ -1728,7 +1728,7 @@ void HebiThread::LoadSafety(const QString& file_path) {
         return;
     }
 
-    if (!group->sendCommandWithAcknowledgement(safety_cmd, kTimeout)) {
+    if (!group->sendCommandWithAcknowledgement(safety_cmd, kTimeoutMs)) {
         emit ErrorThrown(
             "HEBI - Didn't receive acknowledgement from safety update!");
         return;
