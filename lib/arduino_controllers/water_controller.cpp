@@ -179,18 +179,22 @@ void WaterController::ModifyCommand(uint8_t new_bits, const Water::Side& side) {
  * @brief Determines counterweight fill/drain command based on direction of
  *        torque acting upon central joint.
  *
+ * @param torque_magnitude Arm torque magnitude, (Nm)
  * @param torque_dir Direction of torque feedback, in radians (range: [-PI,
  *                   PI]); none = stop
  * @param hold_valves Whether to keep each side in its state for
  *                    `kMinValveOpenMs` after it opens
- * @param paused_torque Arm torque magnitude while movement is paused for high
- *                      torque (Nm); none = not paused
+ *
+ * @note An open side that doesn't lower torque by `kMinTorqueDrop` within
+ *       `kTorqueDropTimeoutMs` is closed until no direction is commanded -- in
+ *       every mode -- so an incorrect volume estimate can't overfill or
+ *       overdrain it.
  *
  * @see HebiThread::run UpdateTorqueFeedback
  */
-void WaterController::MapTorqueToCommand(
-    const std::optional<double>& torque_dir, const bool& hold_valves,
-    const std::optional<double>& paused_torque) {
+void WaterController::MapTorqueToCommand(const double& torque_magnitude,
+                                         const std::optional<double>& torque_dir,
+                                         const bool& hold_valves) {
     if (!reactive_cw_en_) {
         // Only allow manual control (see ForceCommand)
         return;
@@ -237,20 +241,20 @@ void WaterController::MapTorqueToCommand(
 #endif
 
     // Disable commands that aren't lowering torque; they remain closed until
-    // torque falls below the lower bound
+    // no direction is commanded
     if (!torque_dir.has_value()) {
         dropped_bits_ = 0;
     }
 
     const auto open_bits = static_cast<uint8_t>(
         static_cast<uint8_t>(water_cmd_[0]) & kWaterCmdMask);
-    if (!paused_torque.has_value() || open_bits == 0) {
-        // Not paused/no adjustment
+    if (!torque_dir.has_value() || open_bits == 0) {
+        // No adjustment
         drop_clock_.invalidate();
     } else if (!drop_clock_.isValid()
-               || *paused_torque < drop_start_torque_ - kMinTorqueDrop) {
+               || torque_magnitude < drop_start_torque_ - kMinTorqueDrop) {
         // Adjustment just began or |τ| dropped
-        drop_start_torque_ = *paused_torque;
+        drop_start_torque_ = torque_magnitude;
         drop_clock_.restart();
     } else if (drop_clock_.elapsed() >= kTorqueDropTimeoutMs) {
         // |τ| didn't drop after some time
@@ -530,27 +534,26 @@ void WaterController::EnableReactiveCw(const bool& enabled) {
  * @brief Automatically updates the water command based on torque feedback.
  *        If no value is provided, the current command is cleared.
  *
+ * @param torque_magnitude Arm torque magnitude (Nm)
  * @param torque_dir Direction of torque feedback, in radians (range: [-PI, PI])
  * @param hold_valves Whether to keep each side in its state for
  *                    `kMinValveOpenMs` after it opens
- * @param paused_torque Arm torque magnitude while movement is paused for high
- *                      torque (Nm); none = not paused
  *
- * @note Only "Reactive Only" sets `hold_valves` and `paused_torque`, via
+ * @note Only "Reactive Only" sets `hold_valves`, via
  *       `HebiThread::UpdateTrajectoryRate`. LIBRA-II's motion controller never
  *       does, since it already models valve timing.
  *
  * @see MapTorqueToCommand
  */
 void WaterController::UpdateTorqueFeedback(
-    const std::optional<double>& torque_dir, const bool& hold_valves,
-    const std::optional<double>& paused_torque) {
+    const double& torque_magnitude, const std::optional<double>& torque_dir,
+    const bool& hold_valves) {
     if (!reactive_cw_en_) {
         return;  // don't interfere with manual control
     }
 
     if (torque_dir.has_value() || hold_valves) {
-        MapTorqueToCommand(torque_dir, hold_valves, paused_torque);
+        MapTorqueToCommand(torque_magnitude, torque_dir, hold_valves);
     } else {
         ClearCommand();
         ResetBlocked();  // torque dropped; warn again if blocked anew

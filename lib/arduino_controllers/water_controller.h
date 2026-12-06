@@ -41,9 +41,9 @@ class WaterController : public GenericSerialDevice {
     // --- Arduino Commands ---
 
     void EnableReactiveCw(const bool& enabled);
-    void UpdateTorqueFeedback(
-        const std::optional<double>& torque_dir, const bool& hold_valves,
-        const std::optional<double>& paused_torque = std::nullopt);
+    void UpdateTorqueFeedback(const double& torque_magnitude,
+                              const std::optional<double>& torque_dir,
+                              const bool& hold_valves);
 
     void ForceCommand(const Water::Side& side, const Water::State& state);
 
@@ -84,9 +84,9 @@ class WaterController : public GenericSerialDevice {
     void ClearCommand(const Water::Side& side = Water::Side::kAll);
     void ModifyCommand(uint8_t new_bits,
                        const Water::Side& side = Water::Side::kAll);
-    void MapTorqueToCommand(const std::optional<double>& torque_dir,
-                            const bool& hold_valves,
-                            const std::optional<double>& paused_torque);
+    void MapTorqueToCommand(const double& torque_magnitude,
+                            const std::optional<double>& torque_dir,
+                            const bool& hold_valves);
     void ResetBlocked();
     [[nodiscard]] bool InflowStalled();
 
