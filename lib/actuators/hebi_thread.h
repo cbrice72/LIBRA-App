@@ -130,7 +130,8 @@ class HebiThread : public AbstractActuatorThread
 
     // NOTE: See AbstractActuatorThread for generic signals
 
-    void ReportArmTorque(const double& r, const std::optional<double>& theta,
+    void ReportArmTorque(const std::optional<double>& r,
+                         const std::optional<double>& theta,
                          const bool& hold_valves);
     void ThermalLimitReached(const QString& actuator);
     void CwBlockedAboveLimit();

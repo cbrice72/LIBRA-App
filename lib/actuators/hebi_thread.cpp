@@ -383,7 +383,7 @@ bool HebiThread::ExecuteMovement(std::chrono::duration<double> dt,
         SetControlOff(true);
         latest_cmd_pos_.setConstant(kNone);
         latest_cmd_vel_.setZero();
-        emit ReportArmTorque(0.0, std::nullopt, false);  // stop CW (r unused)
+        emit ReportArmTorque(std::nullopt, std::nullopt, false);
         ReportMovement(false);
         return true;
     }
@@ -510,6 +510,16 @@ double HebiThread::UpdateTrajectoryRate() {
                                  : Motion::CwCommand::kDrain);
 #endif
 
+    // WaterController's torque-drop guard only runs while the arm is stopped,
+    // since arm motion also changes torque
+    std::optional<double> stopped_arm_torque_r;
+    {
+        const std::scoped_lock lock(trajectory_mutex_);
+        if (!movement_en_ || trajectory_ == nullptr) {
+            stopped_arm_torque_r = arm_torque_r;
+        }
+    }
+
     // Apply 3-tier hysteresis logic
     // TODO: Ideally we should be predicting how a trajectory will affect the
     //       central joint's feedback torque, maybe with ROS2 or something.
@@ -524,7 +534,7 @@ double HebiThread::UpdateTrajectoryRate() {
         // before reporting the torque direction to WaterController
         if (cw_blocked_ && cw_blocked_motion_en_) {
             // Unable to adjust CW further; move slowly
-            emit ReportArmTorque(arm_torque_r, arm_torque_theta, true);
+            emit ReportArmTorque(stopped_arm_torque_r, arm_torque_theta, true);
             trajectory_rate_ = kReactiveCwSlowRate;
             if (!movement_en_) {
                 movement_en_ = true;
@@ -539,7 +549,7 @@ double HebiThread::UpdateTrajectoryRate() {
                           + Motion::FormatNum(reactive_cw_upper_bound_)
                           + " Nm)");
         } else {  // movement is disabled
-            emit ReportArmTorque(arm_torque_r, arm_torque_theta, true);
+            emit ReportArmTorque(stopped_arm_torque_r, arm_torque_theta, true);
 
             // Operator decides whether to enter the "danger zone"
             if (cw_blocked_ && !cw_blocked_reported_.exchange(true)) {
@@ -550,14 +560,14 @@ double HebiThread::UpdateTrajectoryRate() {
     } else if (arm_torque_r >= off_bound) {
         // While significant arm torque remains, keep reporting its direction
         // to WaterController
-        emit ReportArmTorque(arm_torque_r, arm_torque_theta, true);
+        emit ReportArmTorque(stopped_arm_torque_r, arm_torque_theta, true);
         trajectory_rate_ =
             kReactiveCwSlowRate;  // avoids sudden stop if upper bound is hit
 
     } else {
         // Once arm torque reaches an acceptable level, disable fluid system
         // balancing (after any valve hold) and re-enable movement
-        emit ReportArmTorque(arm_torque_r, std::nullopt, true);
+        emit ReportArmTorque(stopped_arm_torque_r, std::nullopt, true);
         trajectory_rate_ = 1.0;  // full speed
         if (!movement_en_) {
             movement_en_ = true;
@@ -794,9 +804,14 @@ std::optional<Motion::MotionCommand> HebiThread::RunMotionController(
 
     // Pass CW command to WaterController
     // NOTE: Never holds valves; the motion controller models valve timing
-    //       itself (see `WaterController::UpdateTorqueFeedback`)
+    //       itself (see `WaterController::UpdateTorqueFeedback`). Torque is
+    //       only sent while the arm is stopped, as in `UpdateTrajectoryRate`.
     if (cmd.cw_command) {
-        emit ReportArmTorque(std::abs(actual.torque[Joint::Name::kPitch]),
+        std::optional<double> stopped_arm_torque_r;
+        if (!trajectory_active || cmd.trajectory_rate == 0.0) {
+            stopped_arm_torque_r = std::abs(actual.torque[Joint::Name::kPitch]);
+        }
+        emit ReportArmTorque(stopped_arm_torque_r,
                              CwCommandToReport(*cmd.cw_command), false);
     }
 
@@ -1554,7 +1569,8 @@ void HebiThread::Disconnect() {
     }
 
     // Send signals to the rest of the system
-    emit ReportArmTorque(0.0, std::nullopt, false);  // idle CW just in case
+    emit ReportArmTorque(std::nullopt, std::nullopt,
+                         false);  // idle CW just in case
 #if LIBRA_VERSION == 2
     ReportCalibrationStatus();
     emit PitchReleaseChanged(false);
