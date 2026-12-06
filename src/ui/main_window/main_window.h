@@ -144,7 +144,6 @@ class MainWindow : public QMainWindow {
     // Motion Control Menu
 
     void on_a_reactive_cw_bounds_triggered();
-    void on_a_reactive_cw_ignore_water_level_triggered(bool checked);
 
 #if LIBRA_VERSION == 2
     void on_a_motion_handoff_band_triggered();

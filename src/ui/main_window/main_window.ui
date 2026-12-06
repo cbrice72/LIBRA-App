@@ -3328,19 +3328,6 @@
                    </item>
                   </layout>
                  </item>
-                 <item row="2" column="0" colspan="3">
-                  <widget class="QLabel" name="l_water_ignore_level">
-                   <property name="statusTip">
-                    <string>Reactive CW won't stop when a CW is estimated full/empty</string>
-                   </property>
-                   <property name="text">
-                    <string>Ignoring water level</string>
-                   </property>
-                   <property name="alignment">
-                    <set>Qt::AlignmentFlag::AlignCenter</set>
-                   </property>
-                  </widget>
-                 </item>
                 </layout>
                </widget>
               </item>
@@ -3849,7 +3836,6 @@
       <string>Reactive CW</string>
      </property>
      <addaction name="a_reactive_cw_bounds"/>
-     <addaction name="a_reactive_cw_ignore_water_level"/>
      <addaction name="a_reactive_cw_confirm_blocked"/>
     </widget>
     <addaction name="m_reactive_cw"/>
@@ -4243,14 +4229,6 @@
    </property>
    <property name="text">
     <string>Torque bounds...</string>
-   </property>
-  </action>
-  <action name="a_reactive_cw_ignore_water_level">
-   <property name="checkable">
-    <bool>true</bool>
-   </property>
-   <property name="text">
-    <string>Ignore water level</string>
    </property>
   </action>
   <action name="a_reactive_cw_confirm_blocked">
