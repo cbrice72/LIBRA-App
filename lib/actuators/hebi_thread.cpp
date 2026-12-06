@@ -529,8 +529,7 @@ double HebiThread::UpdateTrajectoryRate() {
             if (!movement_en_) {
                 movement_en_ = true;
 
-                logger_->Info("Movement re-enabled at slow rate (CW blocked "
-                              "by volume estimate)");
+                logger_->Info("Movement re-enabled at slow rate (CW blocked)");
             }
         } else if (movement_en_) {
             movement_en_ = false;
@@ -540,7 +539,8 @@ double HebiThread::UpdateTrajectoryRate() {
                           + Motion::FormatNum(reactive_cw_upper_bound_)
                           + " Nm)");
         } else {  // movement is disabled
-            emit ReportArmTorque(arm_torque_theta, true);
+            emit ReportArmTorque(arm_torque_theta, true,
+                                 arm_torque_r);  // |τ| only while paused
 
             // Operator decides whether to enter the "danger zone"
             if (cw_blocked_ && !cw_blocked_reported_.exchange(true)) {
@@ -1842,11 +1842,12 @@ void HebiThread::SetReactiveCwBounds(const double& lower_bound,
 }
 
 /**
- * @brief Sets whether volume limits block the reactive CW command. While
- *        blocked (and if the operator allowed it), torque above the hard limit
- *        slows the trajectory instead of pausing it.
+ * @brief Sets whether the reactive CW command is blocked (volume limit, or a
+ *        side disabled for not lowering torque). The operator can choose to
+ *        allow the arm to continue moving at half speed instead of pausing (a
+ *        dialog will trigger).
  *
- * @param blocked Whether volume limits removed any part of the CW command
+ * @param blocked Whether WaterController removed any part of the CW command
  *
  * @see WaterController::MapTorqueToCommand EnableCwBlockedMotion
  */

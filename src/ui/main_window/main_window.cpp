@@ -1625,8 +1625,9 @@ void MainWindow::HandleCwBlocked() {
     }
 
     QMessageBox box(QMessageBox::Warning, "Reactive CW",
-                    "A CW reached its volume limit; torque cannot be reduced "
-                    "further.\nContinue at half speed?",
+                    "A CW can't reduce the torque further (volume limit, or "
+                    "torque didn't drop even though CW was active).\nContinue "
+                    "at half speed?",
                     QMessageBox::Cancel, this);
     const auto* ok = box.addButton("Continue", QMessageBox::AcceptRole);
     const auto* ok_always = box.addButton("Continue (don't ask again)",
