@@ -42,8 +42,8 @@ using msgJointState = sensor_msgs::msg::JointState;
 
 // Reactive counterweight constants
 #if LIBRA_VERSION == 1
-constexpr double kReactiveCwLowerBound = 5.0;   // Nm
-constexpr double kReactiveCwUpperBound = 10.0;  // Nm
+constexpr double kReactiveCwLowerBound = 6.0;   // Nm
+constexpr double kReactiveCwUpperBound = 12.0;  // Nm
 #elif LIBRA_VERSION == 2
 // Lower than LIBRA-I's since motion controller improves system stability
 constexpr double kReactiveCwLowerBound = 2.0;  // Nm
