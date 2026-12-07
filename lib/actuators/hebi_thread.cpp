@@ -564,6 +564,15 @@ double HebiThread::UpdateTrajectoryRate() {
         trajectory_rate_ =
             kReactiveCwSlowRate;  // avoids sudden stop if upper bound is hit
 
+        // Below the hard limit, a blocked CW can't lower torque further; resume
+        if (cw_blocked_ && !movement_en_) {
+            movement_en_ = true;
+
+            logger_->Info("Movement re-enabled at slow rate (CW blocked below "
+                          + Motion::FormatNum(reactive_cw_upper_bound_)
+                          + " Nm)");
+        }
+
     } else {
         // Once arm torque reaches an acceptable level, disable fluid system
         // balancing (after any valve hold) and re-enable movement
