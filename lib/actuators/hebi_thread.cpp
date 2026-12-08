@@ -50,9 +50,10 @@ constexpr double kMsPerS = 1000.0;
 
 // HEBI Functions
 
-constexpr int32_t kTimeout = 3000;          // ms
+constexpr int32_t kTimeoutMs = 3000;        // ms
 constexpr double kDefaultVelLimit = 0.052;  // until safety loads (rad/s)
 constexpr double kVelLimitFraction = 0.9;   // be safe; never exceet vel limits
+constexpr double kRampTimeS = 2.0;          // accel/decel duration (s)
 constexpr double kNone = std::numeric_limits<double>::quiet_NaN();  // no command
 
 // Safety
@@ -382,7 +383,7 @@ bool HebiThread::ExecuteMovement(std::chrono::duration<double> dt,
         SetControlOff(true);
         latest_cmd_pos_.setConstant(kNone);
         latest_cmd_vel_.setZero();
-        emit ReportArmTorque(std::nullopt, false);
+        emit ReportArmTorque(std::nullopt, std::nullopt, false);
         ReportMovement(false);
         return true;
     }
@@ -509,6 +510,16 @@ double HebiThread::UpdateTrajectoryRate() {
                                  : Motion::CwCommand::kDrain);
 #endif
 
+    // WaterController's torque-drop guard only runs while the arm is stopped,
+    // since arm motion also changes torque
+    std::optional<double> stopped_arm_torque_r;
+    {
+        const std::scoped_lock lock(trajectory_mutex_);
+        if (!movement_en_ || trajectory_ == nullptr) {
+            stopped_arm_torque_r = arm_torque_r;
+        }
+    }
+
     // Apply 3-tier hysteresis logic
     // TODO: Ideally we should be predicting how a trajectory will affect the
     //       central joint's feedback torque, maybe with ROS2 or something.
@@ -523,13 +534,12 @@ double HebiThread::UpdateTrajectoryRate() {
         // before reporting the torque direction to WaterController
         if (cw_blocked_ && cw_blocked_motion_en_) {
             // Unable to adjust CW further; move slowly
-            emit ReportArmTorque(arm_torque_theta, true);
+            emit ReportArmTorque(stopped_arm_torque_r, arm_torque_theta, true);
             trajectory_rate_ = kReactiveCwSlowRate;
             if (!movement_en_) {
                 movement_en_ = true;
 
-                logger_->Info("Movement re-enabled at slow rate (CW blocked "
-                              "by volume estimate)");
+                logger_->Info("Movement re-enabled at slow rate (CW blocked)");
             }
         } else if (movement_en_) {
             movement_en_ = false;
@@ -539,7 +549,7 @@ double HebiThread::UpdateTrajectoryRate() {
                           + Motion::FormatNum(reactive_cw_upper_bound_)
                           + " Nm)");
         } else {  // movement is disabled
-            emit ReportArmTorque(arm_torque_theta, true);
+            emit ReportArmTorque(stopped_arm_torque_r, arm_torque_theta, true);
 
             // Operator decides whether to enter the "danger zone"
             if (cw_blocked_ && !cw_blocked_reported_.exchange(true)) {
@@ -550,14 +560,23 @@ double HebiThread::UpdateTrajectoryRate() {
     } else if (arm_torque_r >= off_bound) {
         // While significant arm torque remains, keep reporting its direction
         // to WaterController
-        emit ReportArmTorque(arm_torque_theta, true);
+        emit ReportArmTorque(stopped_arm_torque_r, arm_torque_theta, true);
         trajectory_rate_ =
             kReactiveCwSlowRate;  // avoids sudden stop if upper bound is hit
+
+        // Below the hard limit, a blocked CW can't lower torque further; resume
+        if (cw_blocked_ && !movement_en_) {
+            movement_en_ = true;
+
+            logger_->Info("Movement re-enabled at slow rate (CW blocked below "
+                          + Motion::FormatNum(reactive_cw_upper_bound_)
+                          + " Nm)");
+        }
 
     } else {
         // Once arm torque reaches an acceptable level, disable fluid system
         // balancing (after any valve hold) and re-enable movement
-        emit ReportArmTorque(std::nullopt, true);
+        emit ReportArmTorque(stopped_arm_torque_r, std::nullopt, true);
         trajectory_rate_ = 1.0;  // full speed
         if (!movement_en_) {
             movement_en_ = true;
@@ -577,46 +596,60 @@ double HebiThread::UpdateTrajectoryRate() {
  * @param start_pos Start pose (rad)
  * @param target_pos End pose (rad)
  *
+ * @note All joint trajectories start and end together. Moves too short to
+ *       cruise shorten their ramps, keeping the peak acceleration of a full
+ *       kRampTimeS ramp:
+ *         t_ramp = √(t_move·kRampTimeS)
  */
 void HebiThread::StartTrajectory(const Eigen::VectorXd& start_pos,
                                  const Eigen::VectorXd& target_pos) {
+    constexpr int kNumWaypoints = 4;  // ramp up/down, cruise start/end
+
     // Make position, velocity, and acceleration commands for start & end points
-    Eigen::MatrixXd pos(n_actuators_, 2);
-    Eigen::MatrixXd vel = Eigen::MatrixXd::Zero(n_actuators_, 2);    // default
-    Eigen::MatrixXd accel = Eigen::MatrixXd::Zero(n_actuators_, 2);  // default
+    Eigen::MatrixXd pos(n_actuators_, kNumWaypoints);
+    Eigen::MatrixXd vel = Eigen::MatrixXd::Zero(n_actuators_,
+                                                kNumWaypoints);  // default
+    Eigen::MatrixXd accel = Eigen::MatrixXd::Zero(n_actuators_,
+                                                  kNumWaypoints);  // default
 
     std::stringstream trajectory_ss;  // for debug only
 
     // Populate positions (assumed to be in "actuator space")
     pos.col(0) = start_pos;
-    pos.col(1) = target_pos;
+    pos.col(kNumWaypoints - 1) = target_pos;
 
     if (debug_mode_) {
         trajectory_ss << std::fixed << std::setprecision(2)
-                      << pos.col(1).format(matrix_print_format_);
+                      << target_pos.format(matrix_print_format_);
     }
 
-    // Calculate trajectory start and end times: the actuator needing the most
-    // time at its own peak speed sets the duration, so all arrive together
-    // (NOTE: HEBI trajectories are minimum-jerk (see link below), which peak
-    //        mid-move at 15/8 their average speed)
-    // https://files.hebi.us/docs/matlab/hebi-matlab-2.4/HebiTrajectoryGenerator.setAlgorithm.html
-    constexpr double kPeakToAvgVel = 15.0 / 8.0;
-    Eigen::VectorXd peak_vel;  // rad/s
+    // Calculate trajectory timing: ramp up, cruise, ramp down. The actuator
+    // needing the most time at its peak speed sets the duration
+    Eigen::VectorXd peak_vel = Eigen::VectorXd::Zero(n_actuators_);  // rad/s
     {
         const std::scoped_lock lock(trajectory_mutex_);
         peak_vel = kVelLimitFraction * vel_limits_;
     }
-    const double t_move_s = kPeakToAvgVel
-                            * (pos.col(1) - pos.col(0))
-                                  .cwiseAbs()
-                                  .cwiseQuotient(peak_vel)
-                                  .maxCoeff();
+    const Eigen::VectorXd delta = target_pos - start_pos;  // rad
+    const double t_move_s = delta.cwiseAbs().cwiseQuotient(peak_vel).maxCoeff();
 
-    // A zero-length move would give a zero-duration (invalid) trajectory, so
-    // allow at least one loop period (the shortest the loop can follow)
-    Eigen::VectorXd time(2);
-    time << 0, std::max(t_move_s, loop_period_ms_ / kMsPerS);
+    // Waypoint times must increase, so each segment lasts at least one loop
+    const double t_min_s = loop_period_ms_ / kMsPerS;
+    const double t_ramp_s = std::clamp(std::sqrt(t_move_s * kRampTimeS),
+                                       t_min_s, kRampTimeS);
+    const double t_cruise_s = std::max(t_move_s - t_ramp_s, t_min_s);
+    const Eigen::VectorXd cruise_vel = delta / (t_ramp_s + t_cruise_s);
+    const Eigen::VectorXd ramp_dist = 0.5 * t_ramp_s * cruise_vel;  // average
+
+    pos.col(1) = start_pos + ramp_dist;   // cruise start
+    pos.col(2) = target_pos - ramp_dist;  // cruise end
+    vel.col(1) = cruise_vel;
+    vel.col(2) = cruise_vel;
+
+    Eigen::VectorXd time = Eigen::VectorXd::Zero(kNumWaypoints);  // s
+    time(1) = t_ramp_s;
+    time(2) = t_ramp_s + t_cruise_s;
+    time(3) = (2.0 * t_ramp_s) + t_cruise_s;
 
     // Create trajectory and log start time
     auto trajectory =
@@ -780,9 +813,15 @@ std::optional<Motion::MotionCommand> HebiThread::RunMotionController(
 
     // Pass CW command to WaterController
     // NOTE: Never holds valves; the motion controller models valve timing
-    //       itself (see `WaterController::UpdateTorqueFeedback`)
+    //       itself (see `WaterController::UpdateTorqueFeedback`). Torque is
+    //       only sent while the arm is stopped, as in `UpdateTrajectoryRate`.
     if (cmd.cw_command) {
-        emit ReportArmTorque(CwCommandToReport(*cmd.cw_command), false);
+        std::optional<double> stopped_arm_torque_r;
+        if (!trajectory_active || cmd.trajectory_rate == 0.0) {
+            stopped_arm_torque_r = std::abs(actual.torque[Joint::Name::kPitch]);
+        }
+        emit ReportArmTorque(stopped_arm_torque_r,
+                             CwCommandToReport(*cmd.cw_command), false);
     }
 
     // Deal with stop request, if any
@@ -1001,7 +1040,7 @@ void HebiThread::SetControlOff(const bool& off) {
     hebi::GroupCommand cmd(group_->size());
     if (off) {
         hebi::GroupInfo info(group_->size());
-        if (!group_->requestInfo(info, kTimeout)) {
+        if (!group_->requestInfo(info, kTimeoutMs)) {
             emit ErrorThrown(
                 "HEBI - Can't turn control off; no actuator info!");
             return;
@@ -1033,7 +1072,7 @@ void HebiThread::SetControlOff(const bool& off) {
         }
 
         // Send command and save old settings
-        if (!group_->sendCommandWithAcknowledgement(cmd, kTimeout)) {
+        if (!group_->sendCommandWithAcknowledgement(cmd, kTimeoutMs)) {
             emit ErrorThrown("HEBI - Didn't receive acknowledgement from "
                              "control strategy change (Off)!");
             return;
@@ -1049,7 +1088,7 @@ void HebiThread::SetControlOff(const bool& off) {
             cmd_actuator.velocityLimitMax().set(before.vel_limit_max);
         }
 
-        if (!group_->sendCommandWithAcknowledgement(cmd, kTimeout)) {
+        if (!group_->sendCommandWithAcknowledgement(cmd, kTimeoutMs)) {
             emit ErrorThrown("HEBI - Didn't receive acknowledgement from "
                              "control strategy change (restore)!");
             return;  // retried next cycle
@@ -1433,7 +1472,7 @@ void HebiThread::Connect() {
 
     // Filter lookup for relevant actuator(s)
     // NOTE: Don't save to class member `group_` until checks have passed
-    auto group = lookup.getGroupFromNames(families_, names_, kTimeout);
+    auto group = lookup.getGroupFromNames(families_, names_, kTimeoutMs);
     if (group == nullptr) {
         emit ErrorThrown("HEBI - Requested actuator families/names not found!");
         return;
@@ -1455,7 +1494,7 @@ void HebiThread::Connect() {
     }
 
     // Initialize actuator(s) with above parameters
-    if (!group->sendCommandWithAcknowledgement(*command_, kTimeout)) {
+    if (!group->sendCommandWithAcknowledgement(*command_, kTimeoutMs)) {
         emit ErrorThrown("HEBI - Didn't receive acknowledgement from "
                          "actuator initialization!");
         return;
@@ -1539,7 +1578,8 @@ void HebiThread::Disconnect() {
     }
 
     // Send signals to the rest of the system
-    emit ReportArmTorque(std::nullopt, false);  // idle CW just in case
+    emit ReportArmTorque(std::nullopt, std::nullopt,
+                         false);  // idle CW just in case
 #if LIBRA_VERSION == 2
     ReportCalibrationStatus();
     emit PitchReleaseChanged(false);
@@ -1681,7 +1721,7 @@ void HebiThread::LoadGains(const QString& file_path) {
         return;
     }
 
-    if (!group->sendCommandWithAcknowledgement(gain_cmd, kTimeout)) {
+    if (!group->sendCommandWithAcknowledgement(gain_cmd, kTimeoutMs)) {
         emit ErrorThrown(
             "HEBI - Didn't receive acknowledgement from gains update!");
         return;
@@ -1713,7 +1753,7 @@ void HebiThread::LoadSafety(const QString& file_path) {
         return;
     }
 
-    if (!group->sendCommandWithAcknowledgement(safety_cmd, kTimeout)) {
+    if (!group->sendCommandWithAcknowledgement(safety_cmd, kTimeoutMs)) {
         emit ErrorThrown(
             "HEBI - Didn't receive acknowledgement from safety update!");
         return;
@@ -1827,11 +1867,12 @@ void HebiThread::SetReactiveCwBounds(const double& lower_bound,
 }
 
 /**
- * @brief Sets whether volume limits block the reactive CW command. While
- *        blocked (and if the operator allowed it), torque above the hard limit
- *        slows the trajectory instead of pausing it.
+ * @brief Sets whether the reactive CW command is blocked (volume limit, or a
+ *        side disabled for not lowering torque). The operator can choose to
+ *        allow the arm to continue moving at half speed instead of pausing (a
+ *        dialog will trigger).
  *
- * @param blocked Whether volume limits removed any part of the CW command
+ * @param blocked Whether WaterController removed any part of the CW command
  *
  * @see WaterController::MapTorqueToCommand EnableCwBlockedMotion
  */

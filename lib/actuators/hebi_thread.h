@@ -42,8 +42,8 @@ using msgJointState = sensor_msgs::msg::JointState;
 
 // Reactive counterweight constants
 #if LIBRA_VERSION == 1
-constexpr double kReactiveCwLowerBound = 5.0;   // Nm
-constexpr double kReactiveCwUpperBound = 10.0;  // Nm
+constexpr double kReactiveCwLowerBound = 6.0;   // Nm
+constexpr double kReactiveCwUpperBound = 12.0;  // Nm
 #elif LIBRA_VERSION == 2
 // Lower than LIBRA-I's since motion controller improves system stability
 constexpr double kReactiveCwLowerBound = 2.0;  // Nm
@@ -130,7 +130,8 @@ class HebiThread : public AbstractActuatorThread
 
     // NOTE: See AbstractActuatorThread for generic signals
 
-    void ReportArmTorque(const std::optional<double>& theta,
+    void ReportArmTorque(const std::optional<double>& r,
+                         const std::optional<double>& theta,
                          const bool& hold_valves);
     void ThermalLimitReached(const QString& actuator);
     void CwBlockedAboveLimit();

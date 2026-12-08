@@ -41,7 +41,8 @@ class WaterController : public GenericSerialDevice {
     // --- Arduino Commands ---
 
     void EnableReactiveCw(const bool& enabled);
-    void UpdateTorqueFeedback(const std::optional<double>& torque_dir,
+    void UpdateTorqueFeedback(const std::optional<double>& torque_magnitude,
+                              const std::optional<double>& torque_dir,
                               const bool& hold_valves);
 
     void ForceCommand(const Water::Side& side, const Water::State& state);
@@ -83,7 +84,8 @@ class WaterController : public GenericSerialDevice {
     void ClearCommand(const Water::Side& side = Water::Side::kAll);
     void ModifyCommand(uint8_t new_bits,
                        const Water::Side& side = Water::Side::kAll);
-    void MapTorqueToCommand(const std::optional<double>& torque_dir,
+    void MapTorqueToCommand(const std::optional<double>& torque_magnitude,
+                            const std::optional<double>& torque_dir,
                             const bool& hold_valves);
     void ResetBlocked();
     [[nodiscard]] bool InflowStalled();
@@ -95,9 +97,13 @@ class WaterController : public GenericSerialDevice {
     // --- Data Members ---
 
     bool reactive_cw_en_{false};
-    uint8_t blocked_bits_{0};  // command bits ignored by volume limits
-    bool cw_blocked_{false};   // whether volume limits are in effect
+    uint8_t blocked_bits_{0};  // bits blocked on last call
+    bool cw_blocked_{false};   // whether any block is in effect
     QByteArray water_cmd_;     // only 4 bits used
+
+    uint8_t dropped_bits_{0};        // bits closed after |τ| didn't drop
+    double drop_start_torque_{0.0};  // |τ| when drop_clock_ restarted (Nm)
+    QElapsedTimer drop_clock_;       // since |τ| last dropped
 
     bool flow_measured_{false};   // FlowArduino reporting (not error)
     QElapsedTimer inflow_clock_;  // since fill command without inflow

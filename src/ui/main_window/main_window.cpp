@@ -165,8 +165,6 @@ MainWindow::MainWindow(QWidget* parent)
 
     // Apply startup defaults (set in the .ui)
     ui_->dw_telemetry->setVisible(ui_->a_show_telemetry->isChecked());
-    ui_->l_water_ignore_level->setVisible(
-        ui_->a_reactive_cw_ignore_water_level->isChecked());
 
     on_a_reset_window_size_triggered();  // fit window to above changes
 
@@ -462,9 +460,6 @@ void MainWindow::ConfigureUi() {
     ui_->tw_water_level_B->SetCapacity(Water::kSideCapacity);
 #endif
 
-    ui_->l_water_ignore_level->setStyleSheet(
-        QString("color: %1;").arg(Color::kRed));
-
     // ========== Motion Control ==========
 
     // Unneeded widgets
@@ -603,7 +598,7 @@ void MainWindow::InitializeDeviceManagers() {
             this, &MainWindow::HandleWaterStatus);
     connect(water_controller_, &WaterController::ReportVolume,  // get volume
             this, &MainWindow::HandleWaterVolume);
-    connect(water_controller_, &WaterController::TankLimitReached,  // stop CW
+    connect(water_controller_, &WaterController::TankLimitReached,  // at limit
             this, &MainWindow::HandleWaterTankLimit);
 
     connect(water_controller_, &WaterController::ReportPower,  // get power
@@ -999,7 +994,6 @@ void MainWindow::UpdateModeControls() {
     ui_->cb_motion_mode->setEnabled(hebi_connected && !mode_locked);
     ui_->cb_gains->setEnabled(hebi_connected && !mode_locked);
     ui_->a_reactive_cw_bounds->setEnabled(both_connected);
-    ui_->a_reactive_cw_ignore_water_level->setEnabled(both_connected);
     ui_->a_reactive_cw_confirm_blocked->setEnabled(both_connected);
 
 #if LIBRA_VERSION == 2
@@ -1261,28 +1255,21 @@ void MainWindow::HandleWaterVolume(const Water::Side& side,
 }
 
 /**
- * @brief Stops CW automation and any manual fill or drain when a CW's
- *        estimated volume reaches a limit.
+ * @brief Stops any manual fill or drain when a CW's estimated volume reaches
+ *        a limit.
  *
  * @param side Fluid system side
  * @param full true = estimated full, false = estimated empty
  *
- * @note "Ignore water level" (in the Motion Control menu) keeps the automation
- *       running, for when the estimate is known to be off. The manual guards
- *       always apply, since overfilling can cause leaks or failure and
- *       draining an empty CW pulls air into the outflow; only the user can
- *       resume a drain past empty.
+ * @note Automatic modes keep running: WaterController stops adjusting that
+ *       side and reports it blocked (see `WaterController::MapTorqueToCommand`).
+ * @note Overfilling can cause leaks or failure and draining an empty CW pulls
+ *       air into the outflow, so only the user can resume a drain past empty.
  */
 void MainWindow::HandleWaterTankLimit(const Water::Side& side,
                                       const bool& full) {
     const std::string limit = "Tank " + Water::SideEnumToString(side)
                               + " estimated " + (full ? "full" : "empty");
-
-    if (!ui_->a_reactive_cw_ignore_water_level->isChecked()
-        && motion_mode_ != Motion::MotionMode::kManual) {
-        logger_->Warn(limit + "; stopping automatic CW control");
-        SetMotionMode(Motion::MotionMode::kManual);
-    }
 
     // Get specified side's buttons
     const bool is_side_b = (side == Water::Side::kB);
@@ -1625,8 +1612,9 @@ void MainWindow::HandleCwBlocked() {
     }
 
     QMessageBox box(QMessageBox::Warning, "Reactive CW",
-                    "A CW reached its volume limit; torque cannot be reduced "
-                    "further.\nContinue at half speed?",
+                    "A CW can't reduce the torque further (volume limit, or "
+                    "torque didn't drop even though CW was active).\nContinue "
+                    "at half speed?",
                     QMessageBox::Cancel, this);
     const auto* ok = box.addButton("Continue", QMessageBox::AcceptRole);
     const auto* ok_always = box.addButton("Continue (don't ask again)",

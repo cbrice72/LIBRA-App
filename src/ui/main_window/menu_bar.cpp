@@ -312,20 +312,6 @@ void MainWindow::on_a_reactive_cw_bounds_triggered() {
     logger_->Info("Reactive CW bounds: " + bounds_str);
 }
 
-/**
- * @brief Event handler for "Motion Control/Reactive CW" menu action "Ignore
- *        water level". Toggles whether reactive counterweight stops when a
- *        tank limit is reached.
- *
- * @param checked Whether to ignore the water level (no auto-stop)
- */
-void MainWindow::on_a_reactive_cw_ignore_water_level_triggered(bool checked) {
-    logger_->Info(std::string(checked ? "Disabling" : "Enabling")
-                  + " reactive CW stop on tank limit reached");
-
-    ui_->l_water_ignore_level->setVisible(checked);
-}
-
 #if LIBRA_VERSION == 2
 /**
  * @brief Event handler for "Motion Control" menu action "Hand-off band...".

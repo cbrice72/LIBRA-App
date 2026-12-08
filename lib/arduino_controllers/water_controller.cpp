@@ -60,6 +60,11 @@ constexpr qint64 kInflowTimeoutMs =
 // for at least this long after it opens
 constexpr qint64 kMinValveOpenMs = 3000;  // ms, arbitrary
 
+// If a CW adjustment doesn't lower torque this much within this time, that side
+// is closed
+constexpr qint64 kTorqueDropTimeoutMs = 5000;  // ms
+constexpr double kMinTorqueDrop = 0.75;        // Nm
+
 //------------------------------------------------------------------------------
 // !Local Helpers
 //------------------------------------------------------------------------------
@@ -174,17 +179,22 @@ void WaterController::ModifyCommand(uint8_t new_bits, const Water::Side& side) {
  * @brief Determines counterweight fill/drain command based on direction of
  *        torque acting upon central joint.
  *
+ * @param torque_magnitude Arm torque magnitude (Nm); none = arm moving
  * @param torque_dir Direction of torque feedback, in radians (range: [-PI,
  *                   PI]); none = stop
  * @param hold_valves Whether to keep each side in its state for
  *                    `kMinValveOpenMs` after it opens
  *
- * @note Command bit field "0b1234" -> 1: A_IN | 2: B_IN | 3: A_OUT | 4: B_OUT.
+ * @note While the arm isn't moving, an open side that doesn't lower torque by
+ *       `kMinTorqueDrop` within `kTorqueDropTimeoutMs` is closed until no
+ *       direction is commanded -- in every mode -- so an incorrect volume
+ *       estimate can't overfill or overdrain it.
  *
  * @see HebiThread::run UpdateTorqueFeedback
  */
-void WaterController::MapTorqueToCommand(const std::optional<double>& torque_dir,
-                                         const bool& hold_valves) {
+void WaterController::MapTorqueToCommand(
+    const std::optional<double>& torque_magnitude,
+    const std::optional<double>& torque_dir, const bool& hold_valves) {
     if (!reactive_cw_en_) {
         // Only allow manual control (see ForceCommand)
         return;
@@ -230,10 +240,33 @@ void WaterController::MapTorqueToCommand(const std::optional<double>& torque_dir
     }
 #endif
 
+    // Disable commands that aren't lowering torque; they remain closed until
+    // no direction is commanded
+    if (!torque_dir.has_value()) {
+        dropped_bits_ = 0;
+    }
+
+    const auto open_bits = static_cast<uint8_t>(
+        static_cast<uint8_t>(water_cmd_[0]) & kWaterCmdMask);
+    if (!torque_magnitude.has_value() || !torque_dir.has_value()
+        || open_bits == 0) {
+        // Arm moving/no adjustment
+        drop_clock_.invalidate();
+    } else if (!drop_clock_.isValid()
+               || *torque_magnitude < drop_start_torque_ - kMinTorqueDrop) {
+        // Adjustment just began or |τ| dropped
+        drop_start_torque_ = *torque_magnitude;
+        drop_clock_.restart();
+    } else if (drop_clock_.elapsed() >= kTorqueDropTimeoutMs) {
+        // |τ| didn't drop after some time
+        dropped_bits_ |= open_bits;
+        drop_clock_.invalidate();
+    }
+
     // Never drain an estimated-empty CW (pulls air into the outflow) or fill
     // a full one; if the estimate is off, override the volume instead
     const uint8_t requested = command;
-    std::string blocked_str;  // sides at volume limit, if any
+    std::string blocked_str;  // blocked sides and why, if any
     uint8_t held_mask = 0;    // bits of sides kept at their current state
     uint8_t held_bits = 0;    // ... those "current" bits
     for (std::size_t i = 0; i < Water::kSideCount; ++i) {
@@ -253,14 +286,20 @@ void WaterController::MapTorqueToCommand(const std::optional<double>& torque_dir
             command &= static_cast<uint8_t>(~in);
             blocked_str += (blocked_str.empty() ? "" : ", ") + side + " full";
         }
+        if ((command & dropped_bits_ & (in | out)) != 0) {
+            command &= static_cast<uint8_t>(~(dropped_bits_ & (in | out)));
+            blocked_str += (blocked_str.empty() ? "" : ", ") + side
+                           + " not lowering torque";
+        }
 
-        // Continue commanding a side that opened recently, unless at a volume limit
+        // Continue commanding a side that opened recently, unless blocked
         auto& tank = tanks_.at(i);
         const auto old_bits = static_cast<uint8_t>(
             static_cast<uint8_t>(water_cmd_[0]) & (in | out));
         const auto limit_bits = static_cast<uint8_t>(
             (tank.volume <= 0.0 ? out : 0)
-            | (tank.volume >= Water::kSideCapacity ? in : 0));
+            | (tank.volume >= Water::kSideCapacity ? in : 0)
+            | (dropped_bits_ & (in | out)));
         if ((command & (in | out)) == old_bits) {
             continue;
         }
@@ -283,8 +322,7 @@ void WaterController::MapTorqueToCommand(const std::optional<double>& torque_dir
     // Say once per change which sides can't act
     const auto blocked_bits = static_cast<uint8_t>(requested & ~command);
     if (blocked_bits != 0 && blocked_bits != blocked_bits_) {
-        logger_->Warn("Volume estimate blocks reactive CW (" + blocked_str
-                      + ")");
+        logger_->Warn("Reactive CW blocked (" + blocked_str + ")");
     }
     blocked_bits_ = blocked_bits;
 
@@ -314,11 +352,13 @@ void WaterController::MapTorqueToCommand(const std::optional<double>& torque_dir
 }
 
 /**
- * @brief Clears the volume-limited block state and reports that the CW can act
- *        again, if it was blocked.
+ * @brief Clears the block state and reports that the CW can act again, if it
+ *        was blocked.
  */
 void WaterController::ResetBlocked() {
     blocked_bits_ = 0;
+    dropped_bits_ = 0;
+    drop_clock_.invalidate();
     if (cw_blocked_) {
         cw_blocked_ = false;
         emit ReportCwBlocked(false);
@@ -495,6 +535,7 @@ void WaterController::EnableReactiveCw(const bool& enabled) {
  * @brief Automatically updates the water command based on torque feedback.
  *        If no value is provided, the current command is cleared.
  *
+ * @param torque_magnitude Arm torque magnitude (Nm); none = arm moving
  * @param torque_dir Direction of torque feedback, in radians (range: [-PI, PI])
  * @param hold_valves Whether to keep each side in its state for
  *                    `kMinValveOpenMs` after it opens
@@ -506,13 +547,14 @@ void WaterController::EnableReactiveCw(const bool& enabled) {
  * @see MapTorqueToCommand
  */
 void WaterController::UpdateTorqueFeedback(
+    const std::optional<double>& torque_magnitude,
     const std::optional<double>& torque_dir, const bool& hold_valves) {
     if (!reactive_cw_en_) {
         return;  // don't interfere with manual control
     }
 
     if (torque_dir.has_value() || hold_valves) {
-        MapTorqueToCommand(torque_dir, hold_valves);
+        MapTorqueToCommand(torque_magnitude, torque_dir, hold_valves);
     } else {
         ClearCommand();
         ResetBlocked();  // torque dropped; warn again if blocked anew

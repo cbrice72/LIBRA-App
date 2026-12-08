@@ -30,7 +30,7 @@
 constexpr int kMaxonTrue = 1;   // In general Maxon code = TRUE
 constexpr int kMaxonFalse = 0;  // In general Maxon code = FALSE
 constexpr uint kMaxCharBufSize = 100;
-constexpr uint kTimeout = 100;  // ms
+constexpr uint kTimeoutMs = 100;  // ms
 
 //------------------------------------------------------------------------------
 // !Class Management
