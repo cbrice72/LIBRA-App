@@ -1,7 +1,8 @@
 # The 24 poses from "SLAM Data Collection 2" (2026-06-08),
 # starting and ending at the ready pose (0, 0, 0, 0, 170).
+# Zones follow tip reach (Distal zone >= 2.00 m), as automatic gains choose them.
 roll_deg,pitch_deg,j1_deg,j2_deg,j3_deg,hold_s,cw
-# --- 1a. Distal, left (gains_far): poses 1-7 ---
+# --- Distal, left (gains_far): poses 1-7 ---
 0.0,0.0,-45.0,90.0,60.0,,auto
 0.0,0.0,-30.0,80.0,0.0,,
 0.0,0.0,-15.0,80.0,-30.0,,
@@ -10,7 +11,7 @@ roll_deg,pitch_deg,j1_deg,j2_deg,j3_deg,hold_s,cw
 0.0,0.0,-20.0,90.0,120.0,,
 # Transition
 0.0,0.0,20.0,-60.0,165.0,,
-# --- 1b. Distal, right: poses 8-14 ---
+# --- Distal, right: poses 8-14 ---
 0.0,0.0,60.0,-120.0,60.0,,
 0.0,0.0,30.0,-120.0,-30.0,,
 0.0,0.0,75.0,-135.0,-30.0,,
@@ -19,20 +20,22 @@ roll_deg,pitch_deg,j1_deg,j2_deg,j3_deg,hold_s,cw
 10.0,0.0,130.0,-155.0,30.0,,
 # Transition
 0.0,0.0,30.0,-150.0,120.0,,
-# --- 2a. Proximal, left (gains_near): poses 15-19 ---
+# --- Distal, left: poses 15-16 ---
 0.0,0.0,45.0,-90.0,165.0,,
 0.0,0.0,90.0,-170.0,165.0,,
+# --- Proximal, left (gains_near): poses 17-19 ---
 0.0,0.0,110.0,-150.0,140.0,,
 10.0,0.0,130.0,-130.0,165.0,,
 # Transition
 -10.0,0.0,45.0,-170.0,165.0,,
-# --- 2b. Proximal, right: poses 20-24 ---
+# --- Proximal, right: poses 20-22 ---
 0.0,0.0,100.0,-170.0,-40.0,,
 10.0,0.0,60.0,-170.0,-50.0,,
 5.0,0.0,60.0,-150.0,-10.0,,
+# --- Distal, right (gains_far): pose 23 ---
 -5.0,0.0,45.0,-170.0,60.0,,
-# Transition
+# --- Proximal, transition (gains_near): pose 24 ---
 0.0,0.0,-45.0,-170.0,130.0,,
-# --- Reset to the ready pose (gains_far): steps 25-26 ---
+# --- Distal, reset to the ready pose (gains_far): steps 25-26 ---
 0.0,0.0,0.0,-170.0,170.0,,
 0.0,0.0,0.0,0.0,170.0,,
