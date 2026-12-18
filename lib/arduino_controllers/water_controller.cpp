@@ -180,8 +180,8 @@ void WaterController::ModifyCommand(uint8_t new_bits, const Water::Side& side) {
  *        torque acting upon central joint.
  *
  * @param torque_magnitude Arm torque magnitude (Nm); none = arm moving
- * @param torque_dir Direction of torque feedback, in radians (range: [-PI,
- *                   PI]); none = stop
+ * @param torque_dir Direction of torque feedback (rad), range [-PI, PI];
+ *                   none = stop
  * @param hold_valves Whether to keep each side in its state for
  *                    `kMinValveOpenMs` after it opens
  *
@@ -536,7 +536,7 @@ void WaterController::EnableReactiveCw(const bool& enabled) {
  *        If no value is provided, the current command is cleared.
  *
  * @param torque_magnitude Arm torque magnitude (Nm); none = arm moving
- * @param torque_dir Direction of torque feedback, in radians (range: [-PI, PI])
+ * @param torque_dir Direction of torque feedback (rad), range [-PI, PI]
  * @param hold_valves Whether to keep each side in its state for
  *                    `kMinValveOpenMs` after it opens
  *

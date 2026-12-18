@@ -283,10 +283,8 @@ double Libra2MotionController::GetEtaExtension() const {
 //------------------------------------------------------------------------------
 
 /**
- * @brief Resets the arm and friction models. Fails if the arm is currently
- *        calibrating or in motion.
- *
- * @return Whether the models were cleared
+ * @brief Resets the arm and friction models. Fails (false) if the arm is
+ *        currently calibrating or in motion.
  */
 bool Libra2MotionController::ClearModel() {
     const std::scoped_lock lock(mutex_);
@@ -1213,7 +1211,7 @@ void Libra2MotionController::HandOffToActuator() {
  * @param angle_tgt Target angle, θ_tgt (rad), if any
  * @param model_ready Whether the arm model and CW mass are known
  *
- * @return CW command; idle without a target or once handed over
+ * @note The CW command is idle without a target or once handed over.
  *
  * @see RunCwPrimary (predictive CW while the arm spins freely)
  */

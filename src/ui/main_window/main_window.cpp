@@ -1327,7 +1327,7 @@ void MainWindow::HandleFlowConnChanged(const bool& connected) {
 /**
  * @brief Reflects the flow sensing system's sensor readings in the UI.
  *
- * @param flow Net flow rate (in mL/s); positive = inflow, negative = outflow,
+ * @param flow Net flow rate (mL/s); positive = inflow, negative = outflow,
  *             zero = idle, -1.0 = error
  */
 void MainWindow::HandleFlowStatus(const double& flow) {

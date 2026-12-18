@@ -1106,7 +1106,7 @@ void HebiThread::SetControlOff(const bool& off) {
 
 /**
  * @brief Sets each actuator's velocity limit from the given safety parameters
- *        (caps trajectory speed).
+ *        (limits trajectory speed).
  *
  * @param safety_cmd HEBI safety parameters (from `readSafetyParameters()`)
  * @param source Where the parameters came from (for logging purposes)
@@ -1736,7 +1736,7 @@ void HebiThread::LoadGains(const QString& file_path) {
  *
  * @param file_path Path to an XML safety parameters file
  *
- * @note The file's velocity limits also cap trajectory speeds, from the next
+ * @note The file's velocity limits also limit trajectory speeds, from the next
  *       trajectory onward.
  */
 void HebiThread::LoadSafety(const QString& file_path) {

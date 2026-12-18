@@ -75,10 +75,10 @@ void setup() {
     /* NOTE:
      * - [ADC Ceiling]
      *     4.3V reference / 250 Ohm resistor = 17.2 mA max.
-     *     This caps detectable flow rate at ~4.19 L/min.
+     *     Max. detectable flow rate: ~4.19 L/min.
      *     ---
      *     4.3V reference / 200 Ohm resistor = 21.5 mA max.
-     *     This caps detectable flow rate at ~5.38 L/min,
+     *     Max. detectable flow rate: ~5.38 L/min,
      *     safely above the 5.00 L/min upper limit.
      * - [Inflow Rate]
      *     Manually controlled by valve at output end of sensor.
@@ -149,10 +149,10 @@ void loop() {
 //------------------------------------------------------------------------------
 
 /**
- * @brief Maps the flow sensor's current to a physical flow rate.
+ * @brief Maps the flow sensor's current to a physical flow rate (mL/s), or -1.0
+ *        for fault.
  *
  * @param current Sensor current (A)
- * @return Flow rate (mL/s), or -1.0 for fault
  *
  * @note Although the native Arduino `map()` function does exactly this, it uses
  *       integer math, thus truncating any precision we'd get from the sensor.

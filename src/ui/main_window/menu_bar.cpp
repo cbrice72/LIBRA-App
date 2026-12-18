@@ -120,7 +120,7 @@ void MainWindow::on_a_reset_window_size_triggered() {
         showNormal();
     }
 
-    // Scroll area's size hint is capped, so swap in its contents' hint
+    // Scroll area's size hint has a max., so swap in its contents' hint
     ensurePolished();  // style affects size hints
     const QSize contents_extra = ui_->sa_central_contents->sizeHint()
                                  - ui_->sa_central->sizeHint();
