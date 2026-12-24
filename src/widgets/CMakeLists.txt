@@ -19,5 +19,18 @@ set(WIDGET_SOURCE
     # 2D Dot Plot
     ${CMAKE_CURRENT_SOURCE_DIR}/dot_plot_widget.h
     ${CMAKE_CURRENT_SOURCE_DIR}/dot_plot_widget.cpp
+)
+
+if(BUILD_WITH_ROS2)
+    # Top-Down Robot View
+    list(APPEND WIDGET_SOURCE
+        ${CMAKE_CURRENT_SOURCE_DIR}/top_view_widget.h
+        ${CMAKE_CURRENT_SOURCE_DIR}/top_view_widget.cpp
+    )
+endif()
+
+# Propagate changes (only necessary if WIDGET_SOURCE is appended to after creation)
+set(WIDGET_SOURCE
+    ${WIDGET_SOURCE}
     PARENT_SCOPE
 )

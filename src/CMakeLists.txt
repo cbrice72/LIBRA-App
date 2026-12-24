@@ -82,9 +82,24 @@ target_link_libraries(
 )
 
 if(BUILD_WITH_ROS2)
-    # ROS2 nodes owned by the UI (mocked joints; LIBRA-II: diagnostics)
+    # ROS2 nodes owned by the UI (mocked joints, diagnostics, robot view)
     ament_target_dependencies(
-        libra_app_qt PUBLIC rclcpp sensor_msgs libra_interfaces
+        libra_app_qt
+        PUBLIC
+        rclcpp
+        sensor_msgs
+        std_msgs
+        libra_interfaces
+        ament_index_cpp
+        tf2
+        tf2_ros
+        urdf
+    )
+    target_link_libraries(
+        libra_app_qt
+        # Robot view link outlines
+        PRIVATE Qhull::qhullcpp
+        PRIVATE Qhull::qhull_r
     )
 endif()
 

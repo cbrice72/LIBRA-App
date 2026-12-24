@@ -829,6 +829,73 @@
        </item>
       </layout>
      </widget>
+     <widget class="QWidget" name="tab_robot_view">
+      <attribute name="title">
+       <string>Robot View</string>
+      </attribute>
+      <layout class="QVBoxLayout" name="vl_robot_view">
+       <item>
+        <layout class="QHBoxLayout" name="hl_robot_view_header">
+         <item>
+          <spacer name="h_spacer_robot_view_header">
+           <property name="orientation">
+            <enum>Qt::Orientation::Horizontal</enum>
+           </property>
+           <property name="sizeHint" stdset="0">
+            <size>
+             <width>0</width>
+             <height>20</height>
+            </size>
+           </property>
+          </spacer>
+         </item>
+         <item>
+          <widget class="QCheckBox" name="chk_robot_view_trail">
+           <property name="statusTip">
+            <string>Draw the tip's path over the last minute</string>
+           </property>
+           <property name="text">
+            <string>Tip trail</string>
+           </property>
+          </widget>
+         </item>
+        </layout>
+       </item>
+       <item>
+        <widget class="QWidget" name="w_robot_view">
+         <property name="sizePolicy">
+          <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
+           <horstretch>0</horstretch>
+           <verstretch>0</verstretch>
+          </sizepolicy>
+         </property>
+         <property name="minimumSize">
+          <size>
+           <width>250</width>
+           <height>170</height>
+          </size>
+         </property>
+         <property name="statusTip">
+          <string>Robot from above (forward = up), from /robot_description and /tf; grid = 1 m</string>
+         </property>
+         <layout class="QVBoxLayout" name="vl_robot_view_canvas">
+          <property name="leftMargin">
+           <number>0</number>
+          </property>
+          <property name="topMargin">
+           <number>0</number>
+          </property>
+          <property name="rightMargin">
+           <number>0</number>
+          </property>
+          <property name="bottomMargin">
+           <number>0</number>
+          </property>
+         </layout>
+        </widget>
+       </item>
+      </layout>
+     </widget>
     </widget>
    </item>
   </layout>

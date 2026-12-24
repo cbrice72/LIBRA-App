@@ -47,3 +47,17 @@ set(ROS_MSG_PACKAGES
 foreach(PKG ${ROS_MSG_PACKAGES})
     find_package(${PKG} REQUIRED)
 endforeach()
+
+# Robot model and transforms (TopViewWidget)
+set(ROS_MODEL_PACKAGES
+    ament_index_cpp
+    tf2
+    tf2_ros
+    urdf
+)
+
+foreach(PKG ${ROS_MODEL_PACKAGES})
+    find_package(${PKG} REQUIRED)
+endforeach()
+
+find_package(Qhull REQUIRED) # outlines of link meshes
